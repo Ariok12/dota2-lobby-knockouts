@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -182,12 +182,10 @@
 
     <!-- MAIN CONTENT -->
     <main class="main-content">
-      <!-- VIEW 1: DRAFT BOARD -->
+      <!-- VIEW 1: DRAFT BOARD (Dota 2 In-Game Split Layout) -->
       <div id="viewBoard" class="view-pane active">
-        <!-- Structured Draft Mode Stage (Captain's Mode / Reverse CM / Auction) -->
-        <section id="draftStage" class="draft-stage" hidden aria-label="Active draft stage"></section>
         <div class="board-layout">
-          <!-- Left / Main: Remaining Hero Pool -->
+          <!-- Left / Main: 2×2 Hero Portrait Grid -->
           <section class="panel pool-panel">
             <div class="panel-header">
               <div>
@@ -221,8 +219,10 @@
             </div>
           </section>
 
-          <!-- Right Sidebar: Banned & Picked Sections -->
+          <!-- Right Side: Teams, Phases & Draft Records (Dota 2 In-Game Style) -->
           <aside class="sidebar">
+            <!-- Structured Draft Mode Stage (Captain's Mode / Reverse CM / Auction) -->
+            <section id="draftStage" class="draft-stage" hidden aria-label="Active draft stage"></section>
             <!-- Banned Section -->
             <section class="panel record-panel panel-banned">
               <div class="record-header">
