@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -32,9 +32,8 @@
   <div class="app-shell">
     <header class="topbar">
       <h1 class="brand">
-        <svg viewBox="0 0 36 36" aria-hidden="true">
-          <path fill="#dc4b38" fill-rule="evenodd" d="M1 2 34 1 35 34 2 35Z M5 5 30 26 31 31 7 12Z M21 14 29 7 28 16Z M7 22 15 27 7 30Z"/>
-        </svg>
+        <!-- Valve's mark from https://cdn.steamstatic.com/apps/dota2/images/dota_react/global/dota2_logo_symbol.png -->
+        <img class="brand-logo" src="assets/dota2_logo_symbol.png" width="634" height="591" alt="" />
         <span><span class="game-name">Dota 2 </span>Lobby Knockouts</span>
       </h1>
       <nav class="view-tabs" aria-label="App views">
@@ -184,19 +183,6 @@
                 <button id="finishGameBtn" class="btn">Finish Game <span id="currentGameNumBadge">1</span><svg class="ui-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
                 <button id="resetSeriesBtn" class="btn" title="Reset series" aria-label="Reset series"><svg class="ui-icon" aria-hidden="true"><use href="#i-reset"/></svg></button>
               </div>
-            </section>
-            <section class="panel panel-banned">
-              <div class="record-header">
-                <h3><svg class="ui-icon" aria-hidden="true"><use href="#i-ban"/></svg> Banned Heroes <span id="bannedSectionCount">0</span></h3>
-                <span class="record-sub" id="bannedLockBadge"></span>
-              </div>
-              <div id="bannedList" class="record-list"></div>
-            </section>
-            <section class="panel panel-picked">
-              <div class="record-header">
-                <h3><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg> Picked / Played <span id="pickedSectionCount">0</span></h3>
-              </div>
-              <div id="pickedList" class="record-list"></div>
             </section>
           </aside>
         </div>
@@ -552,13 +538,28 @@
     </div>
   </div>
 
+  <!-- Full-Screen Draft Pause Freeze Overlay (never closes on backdrop click) -->
+  <div id="draftPauseOverlay" class="pause-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="pauseOverlayTitle">
+    <div class="pause-card">
+      <div class="pause-icon" aria-hidden="true">❚❚</div>
+      <h2 id="pauseOverlayTitle" class="pause-title">DRAFT PAUSED</h2>
+      <p id="pauseOverlayBy" class="pause-by">Paused by Host</p>
+      <div class="pause-clock-wrap">
+        <span id="pauseOverlayMode" class="pause-mode-pill" hidden>RESERVE</span>
+        <span id="pauseOverlayClock" class="pause-clock">0:15</span>
+      </div>
+      <button type="button" id="pauseResumeBtn" class="btn btn-primary pause-resume-btn">▶ Resume Draft</button>
+      <p id="pauseSpectatorHint" class="pause-spectator-hint" hidden>Waiting for a captain or host to resume…</p>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="heroes.js"></script>
-  <script src="draft-modes.js?v=5"></script>
+  <script src="draft-modes.js?v=6"></script>
   <script src="session.js?v=5"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
