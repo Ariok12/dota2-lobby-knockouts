@@ -2389,11 +2389,8 @@
       }
     });
 
-    // Hero Modal events
+    // Hero Modal events (closes only via × or Escape — never backdrop click)
     el.heroModalClose.addEventListener('click', closeHeroModal);
-    el.heroModal.addEventListener('click', (e) => {
-      if (e.target === el.heroModal) closeHeroModal();
-    });
     el.modalBanBtn.addEventListener('click', () => saveHeroModalAction('ban'));
     el.modalRadiantBtn.addEventListener('click', () => saveHeroModalAction('radiant'));
     el.modalDireBtn.addEventListener('click', () => saveHeroModalAction('dire'));
@@ -2405,12 +2402,9 @@
       }
     });
 
-    // Finish Game Modal events
+    // Finish Game Modal events (closes only via ×, Cancel, or Escape — never backdrop click)
     el.finishGameClose.addEventListener('click', closeFinishGameModal);
     el.finishGameCancel.addEventListener('click', closeFinishGameModal);
-    el.finishGameModal.addEventListener('click', (e) => {
-      if (e.target === el.finishGameModal) closeFinishGameModal();
-    });
     el.winnerSegmented.addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
       if (!btn) return;
