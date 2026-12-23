@@ -573,6 +573,8 @@
     finishGameBtn: $('finishGameBtn'),
     currentGameNumBadge: $('currentGameNumBadge'),
     resetSeriesBtn: $('resetSeriesBtn'),
+    deleteSeriesBtn: $('deleteSeriesBtn'),
+    clearAllDataBtn: $('clearAllDataBtn'),
 
     draftStage: $('draftStage'),
 
@@ -1808,6 +1810,65 @@
     }
   }
 
+  function deleteCurrentSeries() {
+    if (LS && LS.isActive()) {
+      showToast('Leave the live session before deleting a saved series.', 'error');
+      return;
+    }
+    const series = getActiveSeries();
+    if (!series) return;
+    const isLast = appState.series.length <= 1;
+    const msg = isLast
+      ? `Delete "${series.name}"? Since it's your only saved series, a fresh empty lobby will be created.`
+      : `Delete "${series.name}" and all its saved match history? This cannot be undone.`;
+    if (!window.confirm(msg)) return;
+
+    if (DM) DM.stopTimer();
+    undoStacks.delete(series.id);
+
+    if (isLast) {
+      const fresh = createSeries({ name: formatDefaultSeriesName() });
+      appState.series = [fresh];
+      appState.activeSeriesId = fresh.id;
+    } else {
+      appState.series = appState.series.filter((s) => s.id !== series.id);
+      appState.activeSeriesId = appState.series[0].id;
+    }
+
+    saveState();
+    renderAll();
+    showToast(`Deleted "${series.name}"`, 'success');
+  }
+
+  function clearAllSavedData() {
+    if (LS && LS.isActive()) {
+      showToast('Leave the live session before clearing all saved data.', 'error');
+      return;
+    }
+    const count = appState.series.length;
+    const ok = window.confirm(
+      `Clear ALL ${count} saved lobby series, match history, and draft data from this browser? This cannot be undone.`
+    );
+    if (!ok) return;
+
+    if (DM) DM.stopTimer();
+    undoStacks.clear();
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (_) {
+      // Ignore storage errors
+    }
+
+    const fresh = createSeries({ name: formatDefaultSeriesName() });
+    appState = {
+      activeSeriesId: fresh.id,
+      series: [fresh],
+    };
+    saveState();
+    renderAll();
+    showToast('Cleared all saved lobby data', 'success');
+  }
+
   function openSeriesModal(mode) {
     const series = getActiveSeries();
     ui.seriesModalMode = mode;
@@ -2086,6 +2147,12 @@
     });
 
     el.newSeriesBtn.addEventListener('click', () => openSeriesModal('create'));
+    if (el.deleteSeriesBtn) {
+      el.deleteSeriesBtn.addEventListener('click', deleteCurrentSeries);
+    }
+    if (el.clearAllDataBtn) {
+      el.clearAllDataBtn.addEventListener('click', clearAllSavedData);
+    }
     el.editTeamsBtn.addEventListener('click', () => openSeriesModal('rename'));
 
     // Export / Import / Copy Summary
