@@ -735,6 +735,21 @@
 
   function runCMAction(action, series, ctx, opts = {}) {
     const cm = ensureCM(series);
+    if (action === 'set_first_pick') {
+      if (cm.steps.length > 0) return false;
+      const targetTeam = opts.payload && opts.payload.team === 'dire' ? 'dire' : 'radiant';
+      if (cm.firstPick === targetTeam) return false;
+      ctx.pushUndo(series);
+      cm.firstPick = targetTeam;
+      clearTimerInterval();
+      timer.contextKey = '';
+      ctx.saveState();
+      ctx.renderAll();
+      const fpName = teamLabel(series, cm.firstPick);
+      const lpName = teamLabel(series, otherTeam(cm.firstPick));
+      ctx.showToast(`First Pick: ${fpName} • Last Pick: ${lpName}`);
+      return true;
+    }
     if (action === 'timer_toggle') {
       toggleTimer(series);
       if (ctx.onTimerSync) ctx.onTimerSync();
@@ -1155,7 +1170,7 @@
             <div class="cm-team-title-wrap">
               <span class="cm-team-dot dot-${team}"></span>
               <span class="cm-team-name">${escapeHtml(name)}</span>
-              <span class="cm-fp-badge">${isFP ? '1st Pick' : '2nd Pick'}</span>
+              <span class="cm-fp-badge ${isFP ? 'is-fp' : 'is-lp'}">${isFP ? '1st Pick' : 'Last Pick'}</span>
             </div>
             <span class="cm-team-counts">${filledPicks}/5 Picks • ${filledBans}/7 Bans</span>
           </div>
@@ -1169,6 +1184,37 @@
 
     const canSwap = cm.steps.length === 0;
     const canUndoStep = cm.steps.length > 0;
+    const fpTeam = cm.firstPick;
+    const lpTeam = otherTeam(cm.firstPick);
+    const fpName = teamLabel(series, fpTeam);
+    const lpName = teamLabel(series, lpTeam);
+
+    const priorityBarHtml = canSwap
+      ? `
+        <div class="cm-priority-bar" aria-label="Pick priority">
+          <div class="cm-priority-group">
+            <span class="cm-priority-label">First Pick (Step 8):</span>
+            <button type="button" class="cm-priority-btn btn-team-radiant${fpTeam === 'radiant' ? ' is-active' : ''}" data-action="cm-set-fp" data-team="radiant">${escapeHtml(series.teamA)}</button>
+            <button type="button" class="cm-priority-btn btn-team-dire${fpTeam === 'dire' ? ' is-active' : ''}" data-action="cm-set-fp" data-team="dire">${escapeHtml(series.teamB)}</button>
+          </div>
+          <div class="cm-priority-group">
+            <span class="cm-priority-label">Last Pick (Step 24):</span>
+            <button type="button" class="cm-priority-btn btn-team-radiant${lpTeam === 'radiant' ? ' is-active' : ''}" data-action="cm-set-lp" data-team="radiant">${escapeHtml(series.teamA)}</button>
+            <button type="button" class="cm-priority-btn btn-team-dire${lpTeam === 'dire' ? ' is-active' : ''}" data-action="cm-set-lp" data-team="dire">${escapeHtml(series.teamB)}</button>
+          </div>
+        </div>
+      `
+      : `
+        <div class="cm-priority-bar is-locked" aria-label="Pick priority">
+          <span class="cm-priority-summary">
+            <span class="cm-priority-label">First Pick:</span>
+            <strong class="priority-name-${fpTeam}">${escapeHtml(fpName)}</strong>
+            <span class="cm-priority-sep">&bull;</span>
+            <span class="cm-priority-label">Last Pick:</span>
+            <strong class="priority-name-${lpTeam}">${escapeHtml(lpName)}</strong>
+          </span>
+        </div>
+      `;
 
     return `
       <div class="draft-stage-card cm-stage${isRcm ? ' is-rcm' : ''}">
@@ -1186,10 +1232,12 @@
               <button type="button" class="timer-btn" data-action="timer-reset" title="Reset turn timer" ${activeStep ? '' : 'disabled'}>↺</button>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" data-action="cm-undo-step" ${canUndoStep ? '' : 'disabled'}>↩ Undo Step</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="cm-swap-fp" ${canSwap ? '' : 'disabled'} title="${canSwap ? 'Swap Radiant/Dire first pick' : 'Can only swap before step 1'}">⇄ Swap First Pick</button>
-            <button type="button" class="btn btn-danger-ghost btn-sm" data-action="cm-reset-steps" ${canUndoStep ? '' : 'disabled'}>Reset Draft Steps</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="cm-swap-fp" ${canSwap ? '' : 'disabled'} title="${canSwap ? 'Swap Radiant/Dire first & last pick' : 'Can only swap before step 1'}">⇄ Swap</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" data-action="cm-reset-steps" ${canUndoStep ? '' : 'disabled'} title="Clears only the current game's Captain's Mode bans and picks back to Step 1 (keeps prior match history and series locks intact; undoable)">Reset Draft Steps</button>
           </div>
         </div>
+
+        ${priorityBarHtml}
 
         <div class="cm-progress-bar" aria-label="24-step draft progress">${pipsHtml}</div>
 
@@ -1476,6 +1524,16 @@
       if (action === 'cm-swap-fp') {
         if (checkSessionIntercept(ctx, { type: 'cm_action', action: 'swap' })) return true;
         runCMAction('swap', series, ctx);
+        return true;
+      }
+
+      if (action === 'cm-set-fp' || action === 'cm-set-lp') {
+        const clickedTeam = actionEl.dataset.team === 'dire' ? 'dire' : 'radiant';
+        const targetFP = action === 'cm-set-fp' ? clickedTeam : otherTeam(clickedTeam);
+        if (checkSessionIntercept(ctx, { type: 'cm_action', action: 'set_first_pick', payload: { team: targetFP } })) {
+          return true;
+        }
+        runCMAction('set_first_pick', series, ctx, { payload: { team: targetFP } });
         return true;
       }
 
