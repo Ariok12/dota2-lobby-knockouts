@@ -31,8 +31,8 @@
 
   /* Text */
   --text-primary: #edf2f7;
-  --text-secondary: #9aa7bc;
-  --text-muted: #64748b;
+  --text-secondary: #a8b6cb;
+  --text-muted: #8c9db5;
 
   /* Semantic Status Colors (Colorblind-friendly 4-way separation) */
   --color-left: #22c55e;
@@ -5975,4 +5975,548 @@ button.cm-slot:hover {
   width: 19px;
   height: 19px;
   font-size: 11px;
+}
+
+/* ==========================================================================
+   Independent Split Scrolling & Full-Page UI Polish
+   ========================================================================== */
+
+/* Tighter, cleaner top chrome so more heroes + team panels fit above the fold */
+.app-shell {
+  max-width: 1640px;
+  padding: 10px 16px 48px;
+}
+
+.topbar {
+  padding: 8px 14px;
+  margin-bottom: 9px;
+  gap: 12px;
+  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(14, 19, 31, 0.88);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44), var(--inner-bevel);
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+
+.brand-title {
+  font-size: 1.08rem;
+  letter-spacing: 0.055em;
+}
+
+.brand-subtitle {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+}
+
+.topbar-controls {
+  gap: 6px;
+}
+
+.topbar .btn,
+.topbar .control-select {
+  height: 32px;
+  line-height: 30px;
+  font-size: 12px;
+}
+
+.series-picker {
+  gap: 5px;
+  padding-right: 7px;
+  margin-right: 1px;
+}
+
+.command-bar {
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.mode-stack {
+  gap: 6px;
+}
+
+.mode-group {
+  padding: 5px 10px;
+  border-radius: var(--radius-md);
+}
+
+.kpi-strip {
+  gap: 8px;
+}
+
+.kpi-card {
+  padding: 7px 13px;
+  border-radius: var(--radius-md);
+  border-color: rgba(255, 255, 255, 0.1);
+  transition: transform var(--ease-fast), border-color var(--ease-fast);
+}
+
+.kpi-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.kpi-value {
+  font-size: 1.38rem;
+}
+
+.pool-meter {
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-md);
+}
+
+.meter-track {
+  height: 7px;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.meter-meta {
+  font-size: 11.5px;
+  margin-top: 5px;
+}
+
+.action-dock {
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  gap: 10px;
+  border-radius: var(--radius-md);
+}
+
+.view-tabs {
+  margin-bottom: 10px;
+  gap: 6px;
+}
+
+.tab-btn {
+  padding: 7px 13px;
+  font-size: 12.5px;
+}
+
+/* Independent Scroll Panes on Desktop:
+   - Hero pool scrolls inside its own fixed panel with pinned search/filters
+   - Right sidebar (Teams, Phases, Records) scrolls independently beside it
+   - Scrolling either pane never drags the whole page around */
+@media (min-width: 1021px) {
+  .board-layout {
+    grid-template-columns: minmax(0, 1.36fr) minmax(430px, 0.94fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  .pool-panel {
+    position: sticky;
+    top: 66px;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 82px);
+    max-height: calc(100vh - 82px);
+    padding: 12px 10px 10px 12px;
+    overflow: hidden;
+    border-color: rgba(255, 255, 255, 0.11);
+  }
+
+  .pool-panel .panel-header {
+    flex: 0 0 auto;
+    margin-bottom: 10px;
+    padding: 0 4px 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    gap: 8px;
+  }
+
+  .hero-pool-container {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 2px 6px 14px 0;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 66px;
+    height: calc(100vh - 82px);
+    max-height: calc(100vh - 82px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 0 6px 56px 0;
+    gap: 10px;
+  }
+}
+
+/* Crisp Slim Scrollbars for Independent Panes */
+.hero-pool-container::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hero-pool-container::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-pill);
+}
+
+.hero-pool-container::-webkit-scrollbar-thumb {
+  background: rgba(52, 211, 153, 0.34);
+  border-radius: var(--radius-pill);
+  transition: background var(--ease-fast);
+}
+
+.hero-pool-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 211, 153, 0.62);
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(251, 146, 60, 0.36);
+  border-radius: var(--radius-pill);
+  transition: background var(--ease-fast);
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 146, 60, 0.66);
+}
+
+.hero-pool-container,
+.sidebar {
+  scrollbar-width: thin;
+}
+
+.hero-pool-container {
+  scrollbar-color: rgba(52, 211, 153, 0.4) rgba(255, 255, 255, 0.03);
+}
+
+.sidebar {
+  scrollbar-color: rgba(251, 146, 60, 0.42) rgba(255, 255, 255, 0.03);
+}
+
+/* Refined Hero Card & Attribute Section Polish */
+.hero-pool-container .attr-section {
+  background: linear-gradient(180deg, rgba(16, 22, 34, 0.72), rgba(10, 14, 22, 0.56));
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.hero-card {
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+.hero-card.is-available:hover {
+  transform: translateY(-2px) scale(1.03);
+  z-index: 4;
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 12px rgba(255, 255, 255, 0.1);
+}
+
+.hero-card:focus-visible {
+  outline: 2px solid var(--color-dire);
+  outline-offset: 2px;
+  z-index: 5;
+}
+
+/* Consistent Polish on Right Stage & Records */
+.sidebar .draft-stage-card {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), var(--inner-bevel);
+}
+
+.sidebar .record-panel {
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.sidebar .cm-team-panel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Subtle polish on lists & history panels */
+.list-card,
+.history-panel {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.panel-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Responsive fallback: natural full-page scrolling below 1020px */
+@media (max-width: 1020px) {
+  .pool-panel,
+  .sidebar {
+    position: static;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .hero-pool-container {
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+
+/* Compact, unobtrusive corner guide button */
+.guide-fab {
+  right: 14px;
+  bottom: 12px;
+  height: 32px;
+  padding: 0 11px 0 7px;
+  font-size: 11.5px;
+  border-color: rgba(251, 146, 60, 0.48);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 14px rgba(249, 115, 22, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================================
+   True Zero-Page-Drag App Shell (Desktop Draft Board) + Final Audit Fixes
+   ========================================================================== */
+
+@media (min-width: 1021px) {
+  body:has(#viewBoard.active) {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  body:has(#viewBoard.active) .app-shell {
+    height: 100vh;
+    padding: 8px 14px 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  body:has(#viewBoard.active) .topbar {
+    position: relative;
+    top: 0;
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    margin-bottom: 6px;
+  }
+
+  body:has(#viewBoard.active) .command-bar {
+    flex: 0 0 auto;
+    margin-bottom: 6px;
+    gap: 8px;
+  }
+
+  body:has(#viewBoard.active) .mode-stack {
+    gap: 4px;
+  }
+
+  body:has(#viewBoard.active) .mode-group {
+    padding: 4px 9px;
+  }
+
+  body:has(#viewBoard.active) .kpi-card {
+    padding: 5px 12px;
+  }
+
+  body:has(#viewBoard.active) .kpi-value {
+    font-size: 1.24rem;
+  }
+
+  body:has(#viewBoard.active) .pool-meter {
+    flex: 0 0 auto;
+    padding: 5px 11px;
+    margin-bottom: 6px;
+  }
+
+  body:has(#viewBoard.active) .unlocked-banner {
+    flex: 0 0 auto;
+    margin-bottom: 6px;
+  }
+
+  body:has(#viewBoard.active) .action-dock {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    margin-bottom: 6px;
+  }
+
+  body:has(#viewBoard.active) .view-tabs {
+    flex: 0 0 auto;
+    margin-bottom: 7px;
+  }
+
+  body:has(#viewBoard.active) .tab-btn {
+    padding: 6px 12px;
+  }
+
+  body:has(#viewBoard.active) .main-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  body:has(#viewBoard.active) #viewBoard.active {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  body:has(#viewBoard.active) .board-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  body:has(#viewBoard.active) .pool-panel {
+    position: static;
+    top: auto;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: 10px 8px 8px 11px;
+  }
+
+  body:has(#viewBoard.active) .hero-pool-container {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 2px 6px 16px 0;
+  }
+
+  body:has(#viewBoard.active) .sidebar {
+    position: static;
+    top: auto;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 0 6px 52px 0;
+    gap: 9px;
+  }
+}
+
+/* Even sharper, clearly visible independent scrollbars */
+.hero-pool-container::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar {
+  width: 7px;
+}
+
+.hero-pool-container::-webkit-scrollbar-thumb {
+  background: rgba(52, 211, 153, 0.5);
+}
+
+.hero-pool-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 211, 153, 0.82);
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(251, 146, 60, 0.52);
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 146, 60, 0.85);
+}
+
+.hero-pool-container {
+  scrollbar-color: rgba(52, 211, 153, 0.55) rgba(255, 255, 255, 0.04);
+}
+
+.sidebar {
+  scrollbar-color: rgba(251, 146, 60, 0.58) rgba(255, 255, 255, 0.04);
+}
+
+/* Compact Captain's Mode right panel so Radiant & Dire fit cleaner above the fold */
+.sidebar .draft-stage-card {
+  padding: 10px;
+}
+
+.sidebar .draft-stage-top {
+  gap: 7px;
+  margin-bottom: 7px;
+}
+
+.sidebar .cm-priority-bar {
+  margin-bottom: 7px;
+  padding: 5px 8px;
+}
+
+.sidebar .cm-progress-bar {
+  margin-bottom: 8px;
+  padding: 5px 7px;
+}
+
+.sidebar .cm-rosters {
+  gap: 8px;
+}
+
+.sidebar .cm-team-panel {
+  padding: 8px 9px;
+}
+
+.sidebar .cm-row-label {
+  margin: 4px 0 3px;
+}
+
+.sidebar .cm-slot-empty-step {
+  color: #94a3b8;
+}
+
+/* Restore attribute-colored hero hover glows (audit finding #4) */
+.hero-card.is-available.attr-str:hover {
+  border-color: rgba(224, 82, 82, 0.78);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(224, 82, 82, 0.28);
+}
+
+.hero-card.is-available.attr-agi:hover {
+  border-color: rgba(62, 196, 109, 0.78);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(62, 196, 109, 0.28);
+}
+
+.hero-card.is-available.attr-int:hover {
+  border-color: rgba(77, 166, 255, 0.78);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(77, 166, 255, 0.28);
+}
+
+.hero-card.is-available.attr-uni:hover {
+  border-color: rgba(192, 132, 252, 0.78);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(192, 132, 252, 0.28);
+}
+
+/* Fix mobile/tablet padding & dead gap (audit finding #1) */
+@media (max-width: 1020px) {
+  .pool-panel {
+    padding: 12px 14px;
+  }
+
+  .sidebar {
+    padding: 0 0 8px 0;
+  }
+
+  .app-shell {
+    padding-bottom: 68px;
+  }
+}
+
+/* Fix centered circular ? button on mobile (audit finding #3) */
+@media (max-width: 640px) {
+  .guide-fab {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    right: 12px;
+    bottom: 12px;
+  }
 }
