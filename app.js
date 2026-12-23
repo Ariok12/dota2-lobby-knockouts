@@ -687,6 +687,7 @@
     guideModal: $('guideModal'),
     guideModalClose: $('guideModalClose'),
     guideModalDone: $('guideModalDone'),
+    pauseResumeBtn: $('pauseResumeBtn'),
 
     toast: $('toast'),
   };
@@ -861,9 +862,11 @@
     el.historyCount.textContent = String(series.history.length);
 
     // Banned lock badge text (Fearless vs Lockout)
-    el.bannedLockBadge.textContent = series.lockBans
-      ? 'Locked out'
-      : 'Current only (Fearless)';
+    if (el.bannedLockBadge) {
+      el.bannedLockBadge.textContent = series.lockBans
+        ? 'Locked out'
+        : 'Current only (Fearless)';
+    }
 
     // Attr filter active state
     el.attrFilters.querySelectorAll('.attr-btn').forEach((btn) => {
@@ -1065,23 +1068,31 @@
 
   function renderSidebar(series, computed) {
     // Banned list
-    el.bannedSectionCount.textContent = String(computed.banned.length);
-    if (computed.banned.length === 0) {
-      el.bannedList.innerHTML = `<div class="empty-state">No heroes banned yet.</div>`;
-    } else {
-      el.bannedList.innerHTML = computed.banned
-        .map((item) => buildRecordItemHtml(item, series))
-        .join('');
+    if (el.bannedSectionCount) {
+      el.bannedSectionCount.textContent = String(computed.banned.length);
+    }
+    if (el.bannedList) {
+      if (computed.banned.length === 0) {
+        el.bannedList.innerHTML = `<div class="empty-state">No heroes banned yet.</div>`;
+      } else {
+        el.bannedList.innerHTML = computed.banned
+          .map((item) => buildRecordItemHtml(item, series))
+          .join('');
+      }
     }
 
     // Picked / Played list
-    el.pickedSectionCount.textContent = String(computed.picked.length);
-    if (computed.picked.length === 0) {
-      el.pickedList.innerHTML = `<div class="empty-state">No heroes picked or played yet.</div>`;
-    } else {
-      el.pickedList.innerHTML = computed.picked
-        .map((item) => buildRecordItemHtml(item, series))
-        .join('');
+    if (el.pickedSectionCount) {
+      el.pickedSectionCount.textContent = String(computed.picked.length);
+    }
+    if (el.pickedList) {
+      if (computed.picked.length === 0) {
+        el.pickedList.innerHTML = `<div class="empty-state">No heroes picked or played yet.</div>`;
+      } else {
+        el.pickedList.innerHTML = computed.picked
+          .map((item) => buildRecordItemHtml(item, series))
+          .join('');
+      }
     }
 
     // Current Game Draft Tray
@@ -1540,6 +1551,10 @@
 
     const computed = computeHeroStates(series);
     if (DM && series.draftMode && series.draftMode !== 'general') {
+      if (typeof DM.isPaused === 'function' && DM.isPaused()) {
+        showToast('Draft is paused — resume to continue.', 'info');
+        return;
+      }
       DM.handlePoolHeroClick(heroId, series, computed, getDraftModeContext());
       if (series.draftMode === 'auction' && series.auction?.activeHeroId === heroId && el.toggleDraft.offsetWidth) {
         el.toggleDraft.click();
@@ -2569,8 +2584,8 @@
         openHeroModal(Number(item.dataset.heroId));
       }
     };
-    el.bannedList.addEventListener('click', handleSidebarClick);
-    el.pickedList.addEventListener('click', handleSidebarClick);
+    if (el.bannedList) el.bannedList.addEventListener('click', handleSidebarClick);
+    if (el.pickedList) el.pickedList.addEventListener('click', handleSidebarClick);
 
     el.currentGameTray.addEventListener('click', (e) => {
       const slot = e.target.closest('[data-pick-team]');
@@ -2703,6 +2718,31 @@
     if (el.guideFabBtn) el.guideFabBtn.addEventListener('click', openGuideModal);
     if (el.guideModalClose) el.guideModalClose.addEventListener('click', closeGuideModal);
     if (el.guideModalDone) el.guideModalDone.addEventListener('click', closeGuideModal);
+
+    // Full-screen Draft Pause Overlay — only Resume button resumes (never backdrop click)
+    if (el.pauseResumeBtn) {
+      el.pauseResumeBtn.addEventListener('click', () => {
+        if (LS && LS.isActive() && LS.isSpectator()) {
+          showToast('Spectator mode — read-only live view', 'error');
+          return;
+        }
+        const series = getActiveSeries();
+        if (!series || !DM) return;
+        const mode = DM.normalizeDraftMode(series.draftMode);
+        if (LS && LS.isActive() && LS.isClient()) {
+          LS.sendIntent({
+            type: mode === 'auction' ? 'AUCTION_ACTION' : 'CM_ACTION',
+            action: 'timer_toggle',
+          });
+          return;
+        }
+        if (mode === 'auction') {
+          DM.runAuctionAction('timer_toggle', undefined, undefined, series, getDraftModeContext());
+        } else {
+          DM.runCMAction('timer_toggle', series, getDraftModeContext());
+        }
+      });
+    }
 
     // Global keyboard shortcuts
     document.addEventListener('keydown', (e) => {
