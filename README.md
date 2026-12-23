@@ -16,6 +16,11 @@ A zero-dependency browser app for tracking **Dota 2 Lobby Knockout / Lockout** s
 - **Lockout Bo5** — Rolling release (Game 4 unlocks Game 1's heroes, Game 5 unlocks Game 2's).
 - **Lock Bans Toggle** — ON = Lockout (locks both picks & bans); OFF = Fearless (locks only picks).
 
+## Live Match Sessions (Multi-Team Real-Time Sync)
+- Click **Live Session** in the top bar to **Host a New Match** and get a shareable Match ID (e.g. `DOTA-7K4M`).
+- Copy separate invite links for **Radiant Captain**, **Dire Captain**, and **Spectator / Caster**—two teams in different voice channels can draft together in real time directly over PeerJS (WebRTC), with zero backend or account required.
+- Captains can only pick/ban on their own turn (CM / Reverse CM) and only bid for their own team (Auction Mode); spectators get a live read-only view.
+
 ## Features
 - Live **Total / Remaining Left / Banned / Picked** counters and pool progress meter.
 - **Ban & Remaining Lists** tab with one-click copy buttons and **Match History** timeline.
