@@ -76,9 +76,7 @@
   }
 
   function formatDefaultSeriesName() {
-    const d = new Date();
-    const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    return `${label} Lobby`;
+    return 'TEST';
   }
 
   function formatTimestamp(iso) {
@@ -143,6 +141,7 @@
         : { budget: 1000, minIncrement: 25, maxPerTeam: 5, timerSec: 12, timerEnabled: true, activeHeroId: null, currentBid: 0, leadingTeam: null, sold: [], preBanMode: false },
       teamA: (teamA || '').trim() || 'Radiant',
       teamB: (teamB || '').trim() || 'Dire',
+      lastPickTeam: 'none',
       currentGame: 1,
       currentMarks: {},
       history: [],
@@ -184,21 +183,49 @@
     base.createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : base.createdAt;
     base.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt;
 
+    if (['radiant', 'dire', 'none'].includes(raw.lastPickTeam)) {
+      base.lastPickTeam = raw.lastPickTeam;
+    } else if (raw.firstPickTeam === 'radiant') {
+      base.lastPickTeam = 'dire';
+    } else if (raw.firstPickTeam === 'dire') {
+      base.lastPickTeam = 'radiant';
+    } else {
+      base.lastPickTeam = 'none';
+    }
+
     const history = Array.isArray(raw.history)
       ? raw.history
           .filter((g) => g && typeof g === 'object')
-          .map((g, idx) => ({
-            gameNumber: Number.isFinite(Number(g.gameNumber)) && Number(g.gameNumber) >= 1
-              ? Math.floor(Number(g.gameNumber))
-              : idx + 1,
-            finishedAt: typeof g.finishedAt === 'string' ? g.finishedAt : new Date().toISOString(),
-            winner: ['radiant', 'dire', 'none'].includes(g.winner) ? g.winner : 'none',
-            notes: typeof g.notes === 'string' ? g.notes : '',
-            bans: normalizeEntryList(g.bans),
-            radiant: normalizeEntryList(g.radiant),
-            dire: normalizeEntryList(g.dire),
-            played: normalizeEntryList(g.played),
-          }))
+          .map((g, idx) => {
+            const lastPick = ['radiant', 'dire', 'none'].includes(g.lastPick)
+              ? g.lastPick
+              : g.firstPick === 'radiant'
+              ? 'dire'
+              : g.firstPick === 'dire'
+              ? 'radiant'
+              : 'none';
+            const firstPick = ['radiant', 'dire', 'none'].includes(g.firstPick)
+              ? g.firstPick
+              : lastPick === 'radiant'
+              ? 'dire'
+              : lastPick === 'dire'
+              ? 'radiant'
+              : 'none';
+            return {
+              gameNumber: Number.isFinite(Number(g.gameNumber)) && Number(g.gameNumber) >= 1
+                ? Math.floor(Number(g.gameNumber))
+                : idx + 1,
+              finishedAt: typeof g.finishedAt === 'string' ? g.finishedAt : new Date().toISOString(),
+              winner: ['radiant', 'dire', 'none'].includes(g.winner) ? g.winner : 'none',
+              firstPick,
+              lastPick,
+              notes: typeof g.notes === 'string' ? g.notes : '',
+              bans: normalizeEntryList(g.bans),
+              radiant: normalizeEntryList(g.radiant),
+              dire: normalizeEntryList(g.dire),
+              played: normalizeEntryList(g.played),
+            };
+          })
           .sort((a, b) => a.gameNumber - b.gameNumber)
       : [];
 
@@ -296,6 +323,7 @@
     modalHeroId: null,
     seriesModalMode: 'create', // 'create' | 'rename'
     finishWinner: 'radiant',
+    finishLastPick: 'none',
   };
 
   function getActiveSeries() {
@@ -564,6 +592,11 @@
 
     generalBrushWrap: $('generalBrushWrap'),
     brushBar: $('brushBar'),
+    generalPriorityWrap: $('generalPriorityWrap'),
+    generalLastPickSegmented: $('generalLastPickSegmented'),
+    generalLastPickRadiant: $('generalLastPickRadiant'),
+    generalLastPickDire: $('generalLastPickDire'),
+    generalPriorityHint: $('generalPriorityHint'),
     specialModeDockHint: $('specialModeDockHint'),
     specialModePill: $('specialModePill'),
     specialModeDesc: $('specialModeDesc'),
@@ -633,6 +666,9 @@
     winnerSegmented: $('winnerSegmented'),
     winnerRadiantBtn: $('winnerRadiantBtn'),
     winnerDireBtn: $('winnerDireBtn'),
+    finishLastPickSegmented: $('finishLastPickSegmented'),
+    finishLastPickRadiant: $('finishLastPickRadiant'),
+    finishLastPickDire: $('finishLastPickDire'),
     finishGameNotes: $('finishGameNotes'),
     finishGameCancel: $('finishGameCancel'),
     finishGameConfirm: $('finishGameConfirm'),
@@ -790,6 +826,26 @@
     el.brushBar.querySelectorAll('.brush-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.brush === ui.activeBrush);
     });
+
+    // General mode Last Pick priority selector
+    if (el.generalLastPickRadiant) el.generalLastPickRadiant.textContent = series.teamA;
+    if (el.generalLastPickDire) el.generalLastPickDire.textContent = series.teamB;
+    const generalLp = ['radiant', 'dire'].includes(series.lastPickTeam) ? series.lastPickTeam : 'none';
+    if (el.generalLastPickSegmented) {
+      el.generalLastPickSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.lastPick === generalLp);
+      });
+    }
+    if (el.generalPriorityHint) {
+      if (generalLp === 'radiant' || generalLp === 'dire') {
+        const fpName = generalLp === 'radiant' ? series.teamB : series.teamA;
+        el.generalPriorityHint.textContent = `1st Pick: ${fpName}`;
+        el.generalPriorityHint.hidden = false;
+      } else {
+        el.generalPriorityHint.textContent = '';
+        el.generalPriorityHint.hidden = true;
+      }
+    }
 
     // Current game badges
     el.currentGameNumBadge.textContent = String(series.currentGame);
@@ -1189,6 +1245,13 @@
           ? `<span class="record-tag tag-released">Released (Bo5)</span>`
           : `<span class="record-tag tag-locked">Active Lock</span>`;
 
+        let priorityBadge = '';
+        if (game.lastPick === 'radiant' || game.lastPick === 'dire') {
+          const lpName = game.lastPick === 'radiant' ? series.teamA : series.teamB;
+          const fpName = game.lastPick === 'radiant' ? series.teamB : series.teamA;
+          priorityBadge = `<span class="history-priority-badge priority-${game.lastPick}" title="${escapeHtml(`First Pick: ${fpName} • Last Pick: ${lpName}`)}">Last Pick: ${escapeHtml(lpName)}</span>`;
+        }
+
         const buildMiniSection = (title, entries, cls) => {
           if (!entries || entries.length === 0) return '';
           const items = entries
@@ -1231,6 +1294,7 @@
               <div class="history-card-title-row">
                 <h3 class="history-card-title">Game ${game.gameNumber}</h3>
                 ${winnerBadge}
+                ${priorityBadge}
                 ${lockBadge}
               </div>
               <div class="history-card-actions">
@@ -1337,7 +1401,7 @@
           const ok = window.confirm('Reset all current draft steps (keeps prior match history intact)?');
           if (!ok) return true;
         }
-        LS.sendIntent({ type: 'CM_ACTION', action: payload.action });
+        LS.sendIntent({ type: 'CM_ACTION', action: payload.action, payload: payload.payload });
         return true;
       }
       return false;
@@ -1686,9 +1750,18 @@
     el.finishGameTitle.textContent = `Finish Game ${series.currentGame} & Save Record`;
     el.winnerRadiantBtn.textContent = series.teamA;
     el.winnerDireBtn.textContent = series.teamB;
+    if (el.finishLastPickRadiant) el.finishLastPickRadiant.textContent = series.teamA;
+    if (el.finishLastPickDire) el.finishLastPickDire.textContent = series.teamB;
     el.finishGameNotes.value = '';
     ui.finishWinner = 'radiant';
     updateWinnerSegmented();
+    if (series.draftMode === 'captains' || series.draftMode === 'reverse_captains') {
+      const cmFp = series.cm && series.cm.firstPick === 'dire' ? 'dire' : 'radiant';
+      ui.finishLastPick = cmFp === 'dire' ? 'radiant' : 'dire';
+    } else {
+      ui.finishLastPick = ['radiant', 'dire'].includes(series.lastPickTeam) ? series.lastPickTeam : 'none';
+    }
+    updateFinishLastPickSegmented();
 
     const groups = {
       ban: [],
@@ -1731,6 +1804,13 @@
     });
   }
 
+  function updateFinishLastPickSegmented() {
+    if (!el.finishLastPickSegmented) return;
+    el.finishLastPickSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.lastPick === ui.finishLastPick);
+    });
+  }
+
   function confirmFinishGame() {
     if (LS && LS.isActive()) {
       if (!LS.canControlAdmin()) {
@@ -1743,6 +1823,7 @@
           action: 'finish_game',
           payload: {
             winner: ui.finishWinner,
+            lastPick: ui.finishLastPick,
             notes: el.finishGameNotes.value.trim(),
           },
         });
@@ -1771,10 +1852,14 @@
     }
 
     const gameNumber = series.currentGame;
+    const lastPick = ['radiant', 'dire'].includes(ui.finishLastPick) ? ui.finishLastPick : 'none';
+    const firstPick = lastPick === 'radiant' ? 'dire' : lastPick === 'dire' ? 'radiant' : 'none';
     const record = {
       gameNumber,
       finishedAt: new Date().toISOString(),
       winner: ui.finishWinner,
+      firstPick,
+      lastPick,
       notes: el.finishGameNotes.value.trim(),
       bans,
       radiant,
@@ -1791,6 +1876,7 @@
     const maxHistoryGame = series.history.reduce((m, g) => Math.max(m, g.gameNumber), 0);
     series.currentGame = maxHistoryGame + 1;
     series.currentMarks = {};
+    series.lastPickTeam = 'none';
     if (DM) DM.resetForNextGame(series);
 
     saveState();
@@ -2030,8 +2116,20 @@
     const lines = [
       `**${series.name}** — Game ${series.currentGame} (${modeName})`,
       `Remaining: **${computed.counts.left}/${computed.counts.total}** | Banned: **${computed.counts.banned}** | Picked/Played: **${computed.counts.picked}**`,
-      '',
     ];
+    let activeLp = 'none';
+    if (series.draftMode === 'captains' || series.draftMode === 'reverse_captains') {
+      const cmFp = series.cm && series.cm.firstPick === 'dire' ? 'dire' : 'radiant';
+      activeLp = cmFp === 'dire' ? 'radiant' : 'dire';
+    } else if (series.lastPickTeam === 'radiant' || series.lastPickTeam === 'dire') {
+      activeLp = series.lastPickTeam;
+    }
+    if (activeLp === 'radiant' || activeLp === 'dire') {
+      const lpName = activeLp === 'radiant' ? series.teamA : series.teamB;
+      const fpName = activeLp === 'radiant' ? series.teamB : series.teamA;
+      lines.push(`First Pick: **${fpName}** | Last Pick: **${lpName}**`);
+    }
+    lines.push('');
 
     if (computed.banned.length) {
       const banStr = computed.banned
@@ -2085,8 +2183,14 @@
             : g.winner === 'dire'
             ? `${series.teamB} win`
             : 'No winner';
+        const lpPart =
+          g.lastPick === 'radiant'
+            ? ` | Last Pick: ${series.teamA}`
+            : g.lastPick === 'dire'
+            ? ` | Last Pick: ${series.teamB}`
+            : '';
         const notePart = g.notes ? ` — ${g.notes}` : '';
-        lines.push(`• Game ${g.gameNumber}: ${w}${notePart}`);
+        lines.push(`• Game ${g.gameNumber}: ${w}${lpPart}${notePart}`);
       }
     }
 
@@ -2282,6 +2386,40 @@
       });
     });
 
+    // General mode Last Pick priority selector
+    if (el.generalLastPickSegmented) {
+      el.generalLastPickSegmented.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        const team = ['radiant', 'dire', 'none'].includes(btn.dataset.lastPick)
+          ? btn.dataset.lastPick
+          : 'none';
+        const series = getActiveSeries();
+        if (!series || (series.lastPickTeam || 'none') === team) return;
+        if (LS && LS.isActive()) {
+          if (!LS.canControlAdmin()) {
+            LS.notifyAdminOnly('Setting pick priority');
+            return;
+          }
+          if (LS.isClient()) {
+            LS.sendIntent({ type: 'SERIES_ACTION', action: 'set_last_pick', payload: { team } });
+            return;
+          }
+        }
+        pushUndo(series);
+        series.lastPickTeam = team;
+        saveState();
+        renderAll();
+        if (team === 'none') {
+          showToast('Cleared pick priority');
+        } else {
+          const lpName = team === 'radiant' ? series.teamA : series.teamB;
+          const fpName = team === 'radiant' ? series.teamB : series.teamA;
+          showToast(`Last Pick: ${lpName} • First Pick: ${fpName}`);
+        }
+      });
+    }
+
     // Undo / Finish Game / Reset
     el.undoBtn.addEventListener('click', performUndo);
     el.finishGameBtn.addEventListener('click', () => {
@@ -2311,6 +2449,7 @@
       series.history = [];
       series.manualUnlocks = {};
       series.currentGame = 1;
+      series.lastPickTeam = 'none';
       if (DM) DM.resetForSeriesReset(series);
       saveState();
       renderAll();
@@ -2478,6 +2617,16 @@
       ui.finishWinner = btn.dataset.winner;
       updateWinnerSegmented();
     });
+    if (el.finishLastPickSegmented) {
+      el.finishLastPickSegmented.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        ui.finishLastPick = ['radiant', 'dire', 'none'].includes(btn.dataset.lastPick)
+          ? btn.dataset.lastPick
+          : 'none';
+        updateFinishLastPickSegmented();
+      });
+    }
     el.finishGameConfirm.addEventListener('click', confirmFinishGame);
 
     // Series Modal events (closes only via ×, Cancel, or Escape — never backdrop click)
@@ -2665,10 +2814,10 @@
         if (!series || !DM) return false;
         return DM.runAuctionAction(action, heroId, payload, series, plainCtx(), { skipConfirm: true });
       },
-      applyRemoteCMAction: ({ action }) => {
+      applyRemoteCMAction: ({ action, payload }) => {
         const series = getActiveSeries();
         if (!series || !DM) return false;
-        return DM.runCMAction(action, series, plainCtx(), { skipConfirm: true });
+        return DM.runCMAction(action, series, plainCtx(), { skipConfirm: true, payload });
       },
       applyRemoteSeriesAction: ({ action, payload }) => {
         const series = getActiveSeries();
@@ -2701,6 +2850,22 @@
           renderAll();
           return true;
         }
+        if (action === 'set_last_pick') {
+          const team = ['radiant', 'dire', 'none'].includes(p.team) ? p.team : 'none';
+          if ((series.lastPickTeam || 'none') === team) return false;
+          pushUndo(series);
+          series.lastPickTeam = team;
+          saveState();
+          renderAll();
+          if (team === 'none') {
+            showToast('Cleared pick priority');
+          } else {
+            const lpName = team === 'radiant' ? series.teamA : series.teamB;
+            const fpName = team === 'radiant' ? series.teamB : series.teamA;
+            showToast(`Last Pick: ${lpName} • First Pick: ${fpName}`);
+          }
+          return true;
+        }
         if (action === 'undo') {
           const stack = undoStacks.get(series.id);
           if (!stack || stack.length === 0) return false;
@@ -2731,10 +2896,14 @@
           }
           const gameNumber = series.currentGame;
           const winner = ['radiant', 'dire', 'none'].includes(p.winner) ? p.winner : 'radiant';
+          const lastPick = ['radiant', 'dire'].includes(p.lastPick) ? p.lastPick : 'none';
+          const firstPick = lastPick === 'radiant' ? 'dire' : lastPick === 'dire' ? 'radiant' : 'none';
           const record = {
             gameNumber,
             finishedAt: new Date().toISOString(),
             winner,
+            firstPick,
+            lastPick,
             notes: typeof p.notes === 'string' ? p.notes.trim() : '',
             bans,
             radiant,
@@ -2748,6 +2917,7 @@
           const maxHistoryGame = series.history.reduce((m, g) => Math.max(m, g.gameNumber), 0);
           series.currentGame = maxHistoryGame + 1;
           series.currentMarks = {};
+          series.lastPickTeam = 'none';
           if (DM) DM.resetForNextGame(series);
           saveState();
           renderAll();
@@ -2760,6 +2930,7 @@
           series.history = [];
           series.manualUnlocks = {};
           series.currentGame = 1;
+          series.lastPickTeam = 'none';
           if (DM) DM.resetForSeriesReset(series);
           saveState();
           renderAll();
