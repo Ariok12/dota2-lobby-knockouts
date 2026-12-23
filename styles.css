@@ -5383,3 +5383,169 @@ button.cm-slot:hover {
     gap: 8px 10px;
   }
 }
+
+/* ==========================================================================
+   Reserve (Extra) Time Badges & Timer State (CM / Reverse CM)
+   ========================================================================== */
+
+.cm-reserve-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  color: var(--text-secondary);
+  background: rgba(10, 14, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  white-space: nowrap;
+  transition:
+    color var(--ease-fast),
+    background var(--ease-fast),
+    border-color var(--ease-fast),
+    box-shadow var(--ease-fast);
+}
+
+.cm-reserve-badge.is-warning {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.58);
+}
+
+.cm-reserve-badge.is-active {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.78);
+  animation: reserveBadgePulse 1.15s ease-in-out infinite;
+}
+
+.cm-reserve-badge.is-expired {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.18);
+  border-color: var(--color-banned-border);
+  box-shadow: inset 0 1px 0 rgba(254, 202, 202, 0.14);
+  animation: none;
+}
+
+@keyframes reserveBadgePulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 0 rgba(251, 191, 36, 0.38),
+      0 0 10px rgba(245, 158, 11, 0.22),
+      inset 0 1px 0 rgba(254, 243, 199, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(251, 191, 36, 0.24),
+      0 0 16px rgba(245, 158, 11, 0.45),
+      inset 0 1px 0 rgba(254, 243, 199, 0.26);
+  }
+}
+
+.draft-timer.is-reserve {
+  color: #fde68a;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.12));
+  border-color: rgba(251, 191, 36, 0.82);
+  box-shadow:
+    0 0 14px rgba(245, 158, 11, 0.3),
+    inset 0 1px 0 rgba(254, 243, 199, 0.18),
+    inset 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.draft-timer.is-reserve.is-expired {
+  color: #fee2e2;
+  background: rgba(239, 68, 68, 0.28);
+  border-color: var(--color-banned);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+}
+
+.draft-timer-mode {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.56);
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Secret Co-Admin Invite Link & Join Badge (#sessionModal)
+   ========================================================================== */
+
+.invite-row-admin {
+  margin-top: 2px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(23, 31, 48, 0.78) 62%);
+  border-color: rgba(251, 191, 36, 0.38);
+  box-shadow:
+    0 0 14px rgba(245, 158, 11, 0.1),
+    var(--inner-bevel);
+}
+
+.invite-row-admin:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.17), rgba(31, 41, 63, 0.86) 62%);
+  border-color: rgba(251, 191, 36, 0.62);
+  box-shadow:
+    0 0 18px rgba(245, 158, 11, 0.18),
+    var(--inner-bevel);
+}
+
+.invite-admin {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #fde68a;
+}
+
+.invite-secret-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.54);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.session-invite-lock-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #fde68a;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(217, 119, 6, 0.08));
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: var(--radius-sm);
+  box-shadow:
+    0 0 14px rgba(245, 158, 11, 0.12),
+    inset 0 1px 0 rgba(254, 243, 199, 0.16);
+}
+
+.session-invite-lock-badge strong {
+  color: #fef3c7;
+  font-weight: 700;
+}
