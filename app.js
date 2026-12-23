@@ -683,6 +683,11 @@
     seriesModalCancel: $('seriesModalCancel'),
     seriesModalSave: $('seriesModalSave'),
 
+    guideFabBtn: $('guideFabBtn'),
+    guideModal: $('guideModal'),
+    guideModalClose: $('guideModalClose'),
+    guideModalDone: $('guideModalDone'),
+
     toast: $('toast'),
   };
 
@@ -2644,6 +2649,17 @@
       });
     });
 
+    // How to Use / Guide Modal events (closes only via ×, Got it, or Escape — never backdrop click)
+    const openGuideModal = () => {
+      if (el.guideModal) el.guideModal.hidden = false;
+    };
+    const closeGuideModal = () => {
+      if (el.guideModal) el.guideModal.hidden = true;
+    };
+    if (el.guideFabBtn) el.guideFabBtn.addEventListener('click', openGuideModal);
+    if (el.guideModalClose) el.guideModalClose.addEventListener('click', closeGuideModal);
+    if (el.guideModalDone) el.guideModalDone.addEventListener('click', closeGuideModal);
+
     // Global keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       const tag = document.activeElement ? document.activeElement.tagName : '';
@@ -2662,6 +2678,10 @@
           closeSeriesModal();
           return;
         }
+        if (el.guideModal && !el.guideModal.hidden) {
+          el.guideModal.hidden = true;
+          return;
+        }
         if (document.activeElement === el.heroSearch && el.heroSearch.value) {
           ui.searchQuery = '';
           el.heroSearch.value = '';
@@ -2677,7 +2697,7 @@
         return;
       }
 
-      if (e.key === '/' && !isTyping && el.heroModal.hidden && el.finishGameModal.hidden && el.seriesModal.hidden) {
+      if (e.key === '/' && !isTyping && el.heroModal.hidden && el.finishGameModal.hidden && el.seriesModal.hidden && (!el.guideModal || el.guideModal.hidden)) {
         e.preventDefault();
         if (ui.activeView !== 'board') {
           ui.activeView = 'board';
