@@ -452,9 +452,51 @@
     timer.contextKey = meta.key;
     timer.remaining = meta.defaultSec;
 
-    if (meta.active && meta.autoStart && meta.defaultSec > 0) {
+    const isRemoteClient =
+      typeof window !== 'undefined' &&
+      window.LIVE_SESSION &&
+      typeof window.LIVE_SESSION.isClient === 'function' &&
+      window.LIVE_SESSION.isClient();
+
+    if (!isRemoteClient && meta.active && meta.autoStart && meta.defaultSec > 0) {
       startTimerInterval();
     }
+  }
+
+  function getTimerSnapshot() {
+    return {
+      contextKey: timer.contextKey,
+      remaining: timer.remaining,
+      running: timer.running,
+      endsAt: timer.running ? Date.now() + timer.remaining * 1000 : null,
+    };
+  }
+
+  function applyRemoteTimerSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    clearTimerInterval();
+    if (typeof snap.contextKey === 'string') {
+      timer.contextKey = snap.contextKey;
+    }
+    if (snap.running && Number.isFinite(Number(snap.endsAt))) {
+      const rem = Math.max(0, Math.ceil((Number(snap.endsAt) - Date.now()) / 1000));
+      timer.remaining = rem;
+      if (rem > 0) {
+        startTimerInterval();
+      } else {
+        updateTimerDomOnly();
+      }
+    } else {
+      timer.remaining = Math.max(0, Number(snap.remaining) || 0);
+      updateTimerDomOnly();
+    }
+  }
+
+  function checkSessionIntercept(ctx, payload) {
+    if (ctx && typeof ctx.sessionIntercept === 'function') {
+      return Boolean(ctx.sessionIntercept(payload));
+    }
+    return false;
   }
 
   function toggleTimer(series) {
@@ -574,6 +616,10 @@
         return true;
       }
 
+      if (checkSessionIntercept(ctx, { type: 'cm_pick', heroId: hero.id, activeStep })) {
+        return true;
+      }
+
       ctx.pushUndo(series);
 
       cm.steps.push({
@@ -619,6 +665,9 @@
     if (mode === 'auction') {
       const auc = ensureAuction(series);
       if (auc.preBanMode) {
+        if (checkSessionIntercept(ctx, { type: 'auction_preban', heroId: hero.id })) {
+          return true;
+        }
         ctx.pushUndo(series);
         series.currentMarks[hero.id] = {
           status: 'ban',
@@ -635,9 +684,176 @@
         return true;
       }
 
+      if (checkSessionIntercept(ctx, { type: 'auction_nominate', heroId: hero.id })) {
+        return true;
+      }
+
       // Nominate onto Auction Block
+      return nominateHero(series, hero.id, ctx);
+    }
+
+    return false;
+  }
+
+  function nominateHero(series, heroId, ctx) {
+    const hero = ctx.heroMap.get(Number(heroId));
+    if (!hero) return false;
+    const auc = ensureAuction(series);
+    ctx.pushUndo(series);
+    auc.activeHeroId = hero.id;
+    auc.currentBid = 0;
+    auc.leadingTeam = null;
+    timer.customBids = { radiant: '', dire: '' };
+    clearTimerInterval();
+    timer.contextKey = '';
+    ctx.saveState();
+    ctx.renderAll();
+    ctx.showToast(`On the block: ${hero.name}!`);
+    return true;
+  }
+
+  function nominateRandomHero(series, computed, ctx) {
+    const avail = computed && computed.available ? computed.available : [];
+    if (avail.length === 0) {
+      ctx.showToast('No remaining heroes left to nominate.', 'error');
+      return false;
+    }
+    const pick = avail[Math.floor(Math.random() * avail.length)].hero;
+    ctx.pushUndo(series);
+    const auc = ensureAuction(series);
+    auc.activeHeroId = pick.id;
+    auc.currentBid = 0;
+    auc.leadingTeam = null;
+    timer.customBids = { radiant: '', dire: '' };
+    clearTimerInterval();
+    timer.contextKey = '';
+    ctx.saveState();
+    ctx.renderAll();
+    ctx.showToast(`Nominated ${pick.name} onto the block!`);
+    return true;
+  }
+
+  function runCMAction(action, series, ctx, opts = {}) {
+    const cm = ensureCM(series);
+    if (action === 'timer_toggle') {
+      toggleTimer(series);
+      if (ctx.onTimerSync) ctx.onTimerSync();
+      ctx.saveState();
+      return true;
+    }
+    if (action === 'timer_reset') {
+      resetTimer(series);
+      if (ctx.onTimerSync) ctx.onTimerSync();
+      return true;
+    }
+    if (action === 'undo') {
+      if (cm.steps.length === 0) return false;
       ctx.pushUndo(series);
-      auc.activeHeroId = hero.id;
+      const popped = cm.steps.pop();
+      if (popped && series.currentMarks[popped.heroId]) {
+        delete series.currentMarks[popped.heroId];
+      }
+      clearTimerInterval();
+      timer.contextKey = '';
+      ctx.saveState();
+      ctx.renderAll();
+      const hero = ctx.heroMap.get(Number(popped?.heroId));
+      ctx.showToast(hero ? `Undid step: ${hero.name}` : 'Undid last draft step');
+      return true;
+    }
+    if (action === 'swap') {
+      if (cm.steps.length > 0) return false;
+      ctx.pushUndo(series);
+      cm.firstPick = otherTeam(cm.firstPick);
+      clearTimerInterval();
+      timer.contextKey = '';
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast(`First pick swapped to ${teamLabel(series, cm.firstPick)}`);
+      return true;
+    }
+    if (action === 'reset') {
+      if (cm.steps.length === 0) return false;
+      if (!opts.skipConfirm) {
+        const ok = window.confirm('Reset all current draft steps (keeps prior match history intact)?');
+        if (!ok) return false;
+      }
+      ctx.pushUndo(series);
+      for (const step of cm.steps) {
+        delete series.currentMarks[step.heroId];
+      }
+      cm.steps = [];
+      clearTimerInterval();
+      timer.contextKey = '';
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast('Reset draft steps for this game');
+      return true;
+    }
+    return false;
+  }
+
+  function runAuctionAction(action, heroId, payload, series, ctx, opts = {}) {
+    const auc = ensureAuction(series);
+    if (action === 'timer_toggle') {
+      toggleTimer(series);
+      if (ctx.onTimerSync) ctx.onTimerSync();
+      ctx.saveState();
+      return true;
+    }
+    if (action === 'timer_reset') {
+      resetTimer(series);
+      if (ctx.onTimerSync) ctx.onTimerSync();
+      return true;
+    }
+    if (action === 'sold') {
+      if (auc.activeHeroId === null || !auc.leadingTeam) {
+        ctx.showToast('Place at least one bid before marking Sold!', 'error');
+        return false;
+      }
+      const hero = ctx.heroMap.get(Number(auc.activeHeroId));
+      const team = auc.leadingTeam;
+      const price = Math.max(0, Math.floor(Number(auc.currentBid) || 0));
+
+      ctx.pushUndo(series);
+      auc.sold = auc.sold.filter((s) => Number(s.heroId) !== Number(auc.activeHeroId));
+      auc.sold.push({ heroId: auc.activeHeroId, team, price });
+      series.currentMarks[auc.activeHeroId] = {
+        status: team,
+        note: `Auction: ${formatGold(price)}`,
+        ts: Date.now(),
+        gameNumber: series.currentGame,
+      };
+      if (series.manualUnlocks && series.manualUnlocks[auc.activeHeroId]) {
+        delete series.manualUnlocks[auc.activeHeroId];
+      }
+
+      auc.activeHeroId = null;
+      auc.currentBid = 0;
+      auc.leadingTeam = null;
+      timer.customBids = { radiant: '', dire: '' };
+      clearTimerInterval();
+      timer.contextKey = '';
+
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast(
+        `SOLD! ${hero ? hero.name : 'Hero'} → ${teamLabel(series, team)} for ${formatGold(price)}`,
+        'success'
+      );
+      return true;
+    }
+    if (action === 'ban') {
+      if (auc.activeHeroId === null) return false;
+      const hero = ctx.heroMap.get(Number(auc.activeHeroId));
+      ctx.pushUndo(series);
+      series.currentMarks[auc.activeHeroId] = {
+        status: 'ban',
+        note: 'Auction skipped/banned',
+        ts: Date.now(),
+        gameNumber: series.currentGame,
+      };
+      auc.activeHeroId = null;
       auc.currentBid = 0;
       auc.leadingTeam = null;
       timer.customBids = { radiant: '', dire: '' };
@@ -645,10 +861,92 @@
       timer.contextKey = '';
       ctx.saveState();
       ctx.renderAll();
-      ctx.showToast(`On the block: ${hero.name}!`);
+      ctx.showToast(`Skipped & banned ${hero ? hero.name : 'hero'}`);
       return true;
     }
-
+    if (action === 'return') {
+      if (auc.activeHeroId === null) return false;
+      const hero = ctx.heroMap.get(Number(auc.activeHeroId));
+      ctx.pushUndo(series);
+      auc.activeHeroId = null;
+      auc.currentBid = 0;
+      auc.leadingTeam = null;
+      timer.customBids = { radiant: '', dire: '' };
+      clearTimerInterval();
+      timer.contextKey = '';
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast(`Returned ${hero ? hero.name : 'hero'} to pool`);
+      return true;
+    }
+    if (action === 'refund') {
+      const targetId = Number(heroId);
+      const soldEntry = auc.sold.find((s) => Number(s.heroId) === targetId);
+      if (!soldEntry) return false;
+      const hero = ctx.heroMap.get(targetId);
+      ctx.pushUndo(series);
+      auc.sold = auc.sold.filter((s) => Number(s.heroId) !== targetId);
+      delete series.currentMarks[targetId];
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast(
+        `Refunded ${hero ? hero.name : 'hero'} (${formatGold(soldEntry.price)}) to ${teamLabel(series, soldEntry.team)}`,
+        'success'
+      );
+      return true;
+    }
+    if (action === 'reset') {
+      if (auc.sold.length === 0 && auc.activeHeroId === null) return false;
+      if (!opts.skipConfirm) {
+        const ok = window.confirm('Reset current auction bids and sold heroes (keeps prior match history intact)?');
+        if (!ok) return false;
+      }
+      ctx.pushUndo(series);
+      for (const s of auc.sold) {
+        delete series.currentMarks[s.heroId];
+      }
+      auc.sold = [];
+      auc.activeHeroId = null;
+      auc.currentBid = 0;
+      auc.leadingTeam = null;
+      timer.customBids = { radiant: '', dire: '' };
+      clearTimerInterval();
+      timer.contextKey = '';
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast('Reset auction for this game');
+      return true;
+    }
+    if (action === 'preban') {
+      const checked = Boolean(payload && payload.value);
+      auc.preBanMode = checked;
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast(
+        checked
+          ? 'Auction Pre-Ban Mode ON — clicks ban heroes instantly'
+          : 'Auction Pre-Ban Mode OFF — clicks nominate heroes'
+      );
+      return true;
+    }
+    if (action === 'config') {
+      const cfg = payload && payload.cfg;
+      const val = payload && payload.value;
+      ctx.pushUndo(series);
+      if (cfg === 'budget') {
+        auc.budget = clampInt(val, 50, 100000, 1000);
+      } else if (cfg === 'minIncrement') {
+        auc.minIncrement = clampInt(val, 1, 10000, 25);
+      } else if (cfg === 'timerSec') {
+        auc.timerSec = clampInt(val, 3, 180, 12);
+        if (auc.activeHeroId !== null) {
+          timer.remaining = auc.timerSec;
+        }
+      }
+      ctx.saveState();
+      ctx.renderAll();
+      return true;
+    }
     return false;
   }
 
@@ -1152,83 +1450,45 @@
       const action = actionEl.dataset.action;
 
       if (action === 'timer-toggle') {
-        toggleTimer(series);
-        ctx.saveState();
+        const mode = normalizeDraftMode(series.draftMode);
+        if (checkSessionIntercept(ctx, { type: mode === 'auction' ? 'auction_action' : 'cm_action', action: 'timer_toggle' })) {
+          return true;
+        }
+        runCMAction('timer_toggle', series, ctx);
         return true;
       }
       if (action === 'timer-reset') {
-        resetTimer(series);
+        const mode = normalizeDraftMode(series.draftMode);
+        if (checkSessionIntercept(ctx, { type: mode === 'auction' ? 'auction_action' : 'cm_action', action: 'timer_reset' })) {
+          return true;
+        }
+        runCMAction('timer_reset', series, ctx);
         return true;
       }
 
       // Captain's Mode / Reverse CM actions
       if (action === 'cm-undo-step') {
-        const cm = ensureCM(series);
-        if (cm.steps.length === 0) return true;
-        ctx.pushUndo(series);
-        const popped = cm.steps.pop();
-        if (popped && series.currentMarks[popped.heroId]) {
-          delete series.currentMarks[popped.heroId];
-        }
-        clearTimerInterval();
-        timer.contextKey = '';
-        ctx.saveState();
-        ctx.renderAll();
-        const hero = ctx.heroMap.get(Number(popped?.heroId));
-        ctx.showToast(hero ? `Undid step: ${hero.name}` : 'Undid last draft step');
+        if (checkSessionIntercept(ctx, { type: 'cm_action', action: 'undo' })) return true;
+        runCMAction('undo', series, ctx);
         return true;
       }
 
       if (action === 'cm-swap-fp') {
-        const cm = ensureCM(series);
-        if (cm.steps.length > 0) return true;
-        ctx.pushUndo(series);
-        cm.firstPick = otherTeam(cm.firstPick);
-        clearTimerInterval();
-        timer.contextKey = '';
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast(`First pick swapped to ${teamLabel(series, cm.firstPick)}`);
+        if (checkSessionIntercept(ctx, { type: 'cm_action', action: 'swap' })) return true;
+        runCMAction('swap', series, ctx);
         return true;
       }
 
       if (action === 'cm-reset-steps') {
-        const cm = ensureCM(series);
-        if (cm.steps.length === 0) return true;
-        const ok = window.confirm('Reset all current draft steps (keeps prior match history intact)?');
-        if (!ok) return true;
-        ctx.pushUndo(series);
-        for (const step of cm.steps) {
-          delete series.currentMarks[step.heroId];
-        }
-        cm.steps = [];
-        clearTimerInterval();
-        timer.contextKey = '';
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast('Reset draft steps for this game');
+        if (checkSessionIntercept(ctx, { type: 'cm_action', action: 'reset' })) return true;
+        runCMAction('reset', series, ctx);
         return true;
       }
 
       // Auction actions
       if (action === 'auction-random') {
-        const avail = computed.available;
-        if (!avail || avail.length === 0) {
-          ctx.showToast('No remaining heroes left to nominate.', 'error');
-          return true;
-        }
-        const pick = avail[Math.floor(Math.random() * avail.length)].hero;
-        ctx.pushUndo(series);
-        const auc = ensureAuction(series);
-        auc.activeHeroId = pick.id;
-        auc.currentBid = 0;
-        auc.leadingTeam = null;
-        timer.customBids = { radiant: '', dire: '' };
-        clearTimerInterval();
-        timer.contextKey = '';
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast(`Nominated ${pick.name} onto the block!`);
+        if (checkSessionIntercept(ctx, { type: 'auction_random' })) return true;
+        nominateRandomHero(series, computed, ctx);
         return true;
       }
 
@@ -1236,7 +1496,9 @@
         const team = actionEl.dataset.team === 'dire' ? 'dire' : 'radiant';
         const inc = Math.max(1, Number(actionEl.dataset.inc) || 25);
         const auc = ensureAuction(series);
-        placeBid(series, team, auc.currentBid + inc, ctx);
+        const amount = auc.currentBid + inc;
+        if (checkSessionIntercept(ctx, { type: 'auction_bid', team, amount })) return true;
+        placeBid(series, team, amount, ctx);
         return true;
       }
 
@@ -1252,126 +1514,39 @@
           ctx.showToast('Enter a valid bid amount.', 'error');
           return true;
         }
+        if (checkSessionIntercept(ctx, { type: 'auction_bid', team, amount: val })) return true;
         placeBid(series, team, val, ctx);
         return true;
       }
 
       if (action === 'auction-sold') {
-        const auc = ensureAuction(series);
-        if (auc.activeHeroId === null || !auc.leadingTeam) {
-          ctx.showToast('Place at least one bid before marking Sold!', 'error');
-          return true;
-        }
-        const hero = ctx.heroMap.get(Number(auc.activeHeroId));
-        const team = auc.leadingTeam;
-        const price = Math.max(0, Math.floor(Number(auc.currentBid) || 0));
-
-        ctx.pushUndo(series);
-        auc.sold = auc.sold.filter((s) => Number(s.heroId) !== Number(auc.activeHeroId));
-        auc.sold.push({ heroId: auc.activeHeroId, team, price });
-        series.currentMarks[auc.activeHeroId] = {
-          status: team,
-          note: `Auction: ${formatGold(price)}`,
-          ts: Date.now(),
-          gameNumber: series.currentGame,
-        };
-        if (series.manualUnlocks && series.manualUnlocks[auc.activeHeroId]) {
-          delete series.manualUnlocks[auc.activeHeroId];
-        }
-
-        auc.activeHeroId = null;
-        auc.currentBid = 0;
-        auc.leadingTeam = null;
-        timer.customBids = { radiant: '', dire: '' };
-        clearTimerInterval();
-        timer.contextKey = '';
-
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast(
-          `SOLD! ${hero ? hero.name : 'Hero'} → ${teamLabel(series, team)} for ${formatGold(price)}`,
-          'success'
-        );
+        if (checkSessionIntercept(ctx, { type: 'auction_action', action: 'sold' })) return true;
+        runAuctionAction('sold', undefined, undefined, series, ctx);
         return true;
       }
 
       if (action === 'auction-ban-skip') {
-        const auc = ensureAuction(series);
-        if (auc.activeHeroId === null) return true;
-        const hero = ctx.heroMap.get(Number(auc.activeHeroId));
-        ctx.pushUndo(series);
-        series.currentMarks[auc.activeHeroId] = {
-          status: 'ban',
-          note: 'Auction skipped/banned',
-          ts: Date.now(),
-          gameNumber: series.currentGame,
-        };
-        auc.activeHeroId = null;
-        auc.currentBid = 0;
-        auc.leadingTeam = null;
-        timer.customBids = { radiant: '', dire: '' };
-        clearTimerInterval();
-        timer.contextKey = '';
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast(`Skipped & banned ${hero ? hero.name : 'hero'}`);
+        if (checkSessionIntercept(ctx, { type: 'auction_action', action: 'ban' })) return true;
+        runAuctionAction('ban', undefined, undefined, series, ctx);
         return true;
       }
 
       if (action === 'auction-return') {
-        const auc = ensureAuction(series);
-        if (auc.activeHeroId === null) return true;
-        const hero = ctx.heroMap.get(Number(auc.activeHeroId));
-        ctx.pushUndo(series);
-        auc.activeHeroId = null;
-        auc.currentBid = 0;
-        auc.leadingTeam = null;
-        timer.customBids = { radiant: '', dire: '' };
-        clearTimerInterval();
-        timer.contextKey = '';
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast(`Returned ${hero ? hero.name : 'hero'} to pool`);
+        if (checkSessionIntercept(ctx, { type: 'auction_action', action: 'return' })) return true;
+        runAuctionAction('return', undefined, undefined, series, ctx);
         return true;
       }
 
       if (action === 'auction-refund') {
         const heroId = Number(actionEl.dataset.heroId);
-        const auc = ensureAuction(series);
-        const soldEntry = auc.sold.find((s) => Number(s.heroId) === heroId);
-        if (!soldEntry) return true;
-        const hero = ctx.heroMap.get(heroId);
-        ctx.pushUndo(series);
-        auc.sold = auc.sold.filter((s) => Number(s.heroId) !== heroId);
-        delete series.currentMarks[heroId];
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast(
-          `Refunded ${hero ? hero.name : 'hero'} (${formatGold(soldEntry.price)}) to ${teamLabel(series, soldEntry.team)}`,
-          'success'
-        );
+        if (checkSessionIntercept(ctx, { type: 'auction_action', action: 'refund', heroId })) return true;
+        runAuctionAction('refund', heroId, undefined, series, ctx);
         return true;
       }
 
       if (action === 'auction-reset') {
-        const auc = ensureAuction(series);
-        if (auc.sold.length === 0 && auc.activeHeroId === null) return true;
-        const ok = window.confirm('Reset current auction bids and sold heroes (keeps prior match history intact)?');
-        if (!ok) return true;
-        ctx.pushUndo(series);
-        for (const s of auc.sold) {
-          delete series.currentMarks[s.heroId];
-        }
-        auc.sold = [];
-        auc.activeHeroId = null;
-        auc.currentBid = 0;
-        auc.leadingTeam = null;
-        timer.customBids = { radiant: '', dire: '' };
-        clearTimerInterval();
-        timer.contextKey = '';
-        ctx.saveState();
-        ctx.renderAll();
-        ctx.showToast('Reset auction for this game');
+        if (checkSessionIntercept(ctx, { type: 'auction_action', action: 'reset' })) return true;
+        runAuctionAction('reset', undefined, undefined, series, ctx);
         return true;
       }
     }
@@ -1396,34 +1571,22 @@
   function handleStageChange(e, series, ctx) {
     const prebanToggle = e.target.closest('[data-action="auction-preban-toggle"]');
     if (prebanToggle) {
-      ensureAuction(series).preBanMode = prebanToggle.checked;
-      ctx.saveState();
-      ctx.renderAll();
-      ctx.showToast(
-        prebanToggle.checked
-          ? 'Auction Pre-Ban Mode ON — clicks ban heroes instantly'
-          : 'Auction Pre-Ban Mode OFF — clicks nominate heroes'
-      );
+      if (checkSessionIntercept(ctx, { type: 'auction_action', action: 'preban', payload: { value: prebanToggle.checked } })) {
+        prebanToggle.checked = Boolean(ensureAuction(series).preBanMode);
+        return true;
+      }
+      runAuctionAction('preban', undefined, { value: prebanToggle.checked }, series, ctx);
       return true;
     }
 
     const cfgInput = e.target.closest('[data-cfg]');
     if (cfgInput) {
       const cfg = cfgInput.dataset.cfg;
-      const auc = ensureAuction(series);
-      ctx.pushUndo(series);
-      if (cfg === 'budget') {
-        auc.budget = clampInt(cfgInput.value, 50, 100000, 1000);
-      } else if (cfg === 'minIncrement') {
-        auc.minIncrement = clampInt(cfgInput.value, 1, 10000, 25);
-      } else if (cfg === 'timerSec') {
-        auc.timerSec = clampInt(cfgInput.value, 3, 180, 12);
-        if (auc.activeHeroId !== null) {
-          timer.remaining = auc.timerSec;
-        }
+      if (checkSessionIntercept(ctx, { type: 'auction_action', action: 'config', payload: { cfg, value: cfgInput.value } })) {
+        ctx.renderAll();
+        return true;
       }
-      ctx.saveState();
-      ctx.renderAll();
+      runAuctionAction('config', undefined, { cfg, value: cfgInput.value }, series, ctx);
       return true;
     }
 
@@ -1453,8 +1616,15 @@
     onHeroUnlocked,
     stopTimer,
     syncTimerContext,
+    getTimerSnapshot,
+    applyRemoteTimerSnapshot,
     toggleTimer,
     resetTimer,
+    nominateHero,
+    nominateRandomHero,
+    placeBid,
+    runCMAction,
+    runAuctionAction,
     handlePoolHeroClick,
     renderDockHint,
     renderStage,
