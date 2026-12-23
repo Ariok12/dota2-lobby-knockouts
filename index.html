@@ -27,6 +27,10 @@
       </div>
 
       <div class="topbar-controls">
+        <button id="liveSessionBtn" class="btn btn-session" title="Host or join a live Match ID session so two teams can draft together from separate voice channels">
+          <span class="session-btn-dot" id="sessionBtnDot"></span>
+          <span id="liveSessionBtnLabel">Live Session</span>
+        </button>
         <div class="series-picker">
           <label for="seriesSelect" class="sr-only">Active series</label>
           <select id="seriesSelect" class="control-select" title="Switch saved lobby series"></select>
@@ -38,6 +42,23 @@
         <button id="copySummaryBtn" class="btn btn-ghost" title="Copy Discord/chat summary">Copy List</button>
       </div>
     </header>
+
+    <!-- Live Match Session Status Bar (shown only when connected) -->
+    <div id="sessionBanner" class="session-banner" hidden aria-live="polite">
+      <div class="session-banner-left">
+        <span class="session-live-badge"><i class="live-dot"></i> LIVE</span>
+        <span class="session-match-id-wrap">
+          Match ID: <strong id="sessionMatchIdDisplay" class="session-match-id">—</strong>
+        </span>
+        <span id="sessionRoleBadge" class="session-role-badge">Host</span>
+        <span id="sessionConnText" class="session-conn-text">Waiting for teams…</span>
+      </div>
+      <div class="session-banner-right">
+        <div class="session-peers" id="sessionPeers"></div>
+        <button id="sessionManageBtn" class="btn btn-ghost btn-sm">Invites</button>
+        <button id="sessionLeaveBtn" class="btn btn-danger-ghost btn-sm">Leave</button>
+      </div>
+    </div>
 
     <!-- Mode & Stats Banner -->
     <section class="command-bar">
@@ -378,11 +399,128 @@
     </div>
   </div>
 
+  <!-- Live Match Session Modal -->
+  <div id="sessionModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="sessionModalTitle" class="modal-title">Live Match Session</h3>
+          <p class="modal-sub">Draft together in real time from different voice channels using a shared Match ID.</p>
+        </div>
+        <button id="sessionModalClose" class="icon-btn" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" id="sessionModalBody">
+        <!-- Offline Setup View (Host or Join) -->
+        <div id="sessionSetupView">
+          <div class="segmented session-tabs" id="sessionModeTabs" role="tablist">
+            <button class="seg-btn active" data-stab="host" role="tab">Host New Match</button>
+            <button class="seg-btn" data-stab="join" role="tab">Join by Match ID</button>
+          </div>
+
+          <div id="sessionHostPane" class="session-pane">
+            <div class="field-group">
+              <label for="hostMatchIdInput">Match ID (share this with both teams)</label>
+              <div class="inline-input-row">
+                <input type="text" id="hostMatchIdInput" class="control-input mono-input" maxlength="20" placeholder="e.g. DOTA-7K4M" autocomplete="off" />
+                <button type="button" id="regenMatchIdBtn" class="btn btn-ghost" title="Generate new Match ID">↻ New ID</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="hostSeatSelect">Your Seat</label>
+              <select id="hostSeatSelect" class="control-select control-select-full">
+                <option value="host">Host / Admin (Control Both Teams &amp; Settings)</option>
+                <option value="host_radiant">Host + Radiant Captain</option>
+                <option value="host_dire">Host + Dire Captain</option>
+              </select>
+            </div>
+            <p class="session-note">
+              Peer-to-peer WebRTC via PeerJS—no account or server required. Host keeps the authoritative draft and timer synced to everyone.
+            </p>
+            <div class="modal-footer-btns">
+              <button type="button" class="btn btn-ghost" id="sessionCancelHostBtn">Cancel</button>
+              <button type="button" class="btn btn-primary" id="startHostSessionBtn">Start Live Session</button>
+            </div>
+          </div>
+
+          <div id="sessionJoinPane" class="session-pane" hidden>
+            <div class="field-group">
+              <label for="joinMatchIdInput">Match ID</label>
+              <input type="text" id="joinMatchIdInput" class="control-input mono-input" maxlength="20" placeholder="Enter Match ID (e.g. DOTA-7K4M)" autocomplete="off" />
+            </div>
+            <div class="field-group">
+              <label for="joinRoleSelect">Join As</label>
+              <select id="joinRoleSelect" class="control-select control-select-full">
+                <option value="radiant">Radiant Captain (Drafts/Bids for Radiant)</option>
+                <option value="dire">Dire Captain (Drafts/Bids for Dire)</option>
+                <option value="spectator">Spectator / Caster (Read-only Live View)</option>
+                <option value="admin">Co-Admin (Full Controls)</option>
+              </select>
+            </div>
+            <p class="session-note" id="joinStatusNote">
+              In Captain's Mode &amp; Reverse CM, captains can only lock heroes on their own turn. In Auction Mode, captains can only bid for their own team.
+            </p>
+            <div class="modal-footer-btns">
+              <button type="button" class="btn btn-ghost" id="sessionCancelJoinBtn">Cancel</button>
+              <button type="button" class="btn btn-primary" id="connectSessionBtn">Join Session</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Connected Room & Invites View -->
+        <div id="sessionActiveView" hidden>
+          <div class="session-active-summary">
+            <div>
+              <span class="session-active-label">Match ID</span>
+              <div class="session-active-id" id="activeModalMatchId">DOTA-XXXX</div>
+            </div>
+            <div class="session-active-role-wrap">
+              <span class="session-active-label">Your Role</span>
+              <div id="activeModalRole" class="session-role-badge">Host</div>
+            </div>
+          </div>
+
+          <div class="session-invites-grid">
+            <div class="invite-row">
+              <div>
+                <div class="invite-title invite-radiant">Radiant Captain Link</div>
+                <div class="invite-sub">Locks clicks to Radiant's turn &amp; Radiant bids</div>
+              </div>
+              <button type="button" class="btn btn-radiant btn-sm copy-invite-btn" data-invite-role="radiant">Copy Link</button>
+            </div>
+            <div class="invite-row">
+              <div>
+                <div class="invite-title invite-dire">Dire Captain Link</div>
+                <div class="invite-sub">Locks clicks to Dire's turn &amp; Dire bids</div>
+              </div>
+              <button type="button" class="btn btn-dire btn-sm copy-invite-btn" data-invite-role="dire">Copy Link</button>
+            </div>
+            <div class="invite-row">
+              <div>
+                <div class="invite-title">Spectator / Caster Link</div>
+                <div class="invite-sub">Live read-only view for players &amp; viewers</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm copy-invite-btn" data-invite-role="spectator">Copy Link</button>
+            </div>
+          </div>
+
+          <div class="session-connected-list" id="modalPeerList"></div>
+
+          <div class="modal-footer-btns">
+            <button type="button" class="btn btn-danger-ghost" id="modalLeaveSessionBtn">Leave Session</button>
+            <button type="button" class="btn btn-ghost" id="modalDoneSessionBtn">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="heroes.js"></script>
   <script src="draft-modes.js"></script>
+  <script src="session.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
