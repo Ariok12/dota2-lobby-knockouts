@@ -12,7 +12,20 @@
   const PUBLIC_CLIENT_ROLES = ['radiant', 'dire', 'spectator'];
   const VALID_CLIENT_ROLES = ['radiant', 'dire', 'spectator', 'admin'];
   const VALID_HOST_ROLES = ['host', 'host_radiant', 'host_dire'];
-  const JOIN_TIMEOUT_MS = 12000;
+  const JOIN_TIMEOUT_MS = 22000;
+  const PEER_OPTIONS = {
+    debug: 0,
+    pingInterval: 5000,
+    config: {
+      iceCandidatePoolSize: 10,
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+      ],
+    },
+  };
   const HOST_DEFAULT_JOIN_NOTE =
     "In Captain's Mode & Reverse CM, captains can only lock heroes on their own turn. In Auction Mode, captains can only bid for their own team.";
 
@@ -851,7 +864,7 @@
 
     let peer;
     try {
-      peer = new window.Peer(peerId, { debug: 0 });
+      peer = new window.Peer(peerId, PEER_OPTIONS);
     } catch (err) {
       state.connecting = false;
       setBusyButtons(false, 'host');
@@ -951,12 +964,13 @@
       state.pendingAdminKey = adminKey;
       state.pendingAdminMatchId = matchId;
     }
+    let joinPhase = 'signaling'; // 'signaling' | 'p2p'
     setBusyButtons(true, 'join');
-    setJoinStatus(`Connecting to ${matchId} as ${roleLabel(role)}…`, false);
+    setJoinStatus(`Step 1/2: Connecting to signaling server for ${matchId}…`, false);
 
     let peer;
     try {
-      peer = new window.Peer({ debug: 0 });
+      peer = new window.Peer(PEER_OPTIONS);
     } catch (err) {
       state.connecting = false;
       setBusyButtons(false, 'join');
@@ -970,7 +984,10 @@
     clearJoinTimeout();
     state.joinTimeoutId = setTimeout(() => {
       if (state.peer === peer && !state.active) {
-        const msg = `Timed out trying to reach "${matchId}". Confirm the host session is open.`;
+        const msg =
+          joinPhase === 'signaling'
+            ? `Timed out connecting to PeerJS signaling server. Check your internet/firewall or ad-blocker and try again.`
+            : `Timed out establishing peer-to-peer connection to "${matchId}". Your network or your friend's NAT/firewall may block direct WebRTC (no TURN relay configured). Confirm the host tab is open, or try disabling VPN / switching networks.`;
         setJoinStatus(msg, true);
         toast(msg, 'error');
         state.connecting = false;
@@ -983,9 +1000,11 @@
 
     peer.on('open', () => {
       if (state.peer !== peer) return;
+      joinPhase = 'p2p';
+      setJoinStatus(`Step 2/2: Signaling OK — connecting peer-to-peer to ${matchId}…`, false);
       let conn;
       try {
-        conn = peer.connect(hostPeerId, { reliable: true });
+        conn = peer.connect(hostPeerId, { reliable: true, serialization: 'json' });
       } catch (err) {
         clearJoinTimeout();
         state.connecting = false;
@@ -1022,6 +1041,24 @@
           toast(`Joined ${matchId} as ${roleLabel(role)}`, 'success');
         }
       };
+
+      if (conn && conn.peerConnection && typeof conn.peerConnection.addEventListener === 'function') {
+        conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
+          if (state.hostConn !== conn || state.active) return;
+          const iceState = conn.peerConnection.iceConnectionState;
+          if (iceState === 'failed') {
+            clearJoinTimeout();
+            const msg = `Blocked by NAT / firewall (WebRTC ICE failed connecting to "${matchId}"). Try disabling VPN or switching networks (mobile data ↔ Wi-Fi).`;
+            setJoinStatus(msg, true);
+            toast(msg, 'error');
+            state.connecting = false;
+            state.peer = null;
+            state.hostConn = null;
+            setBusyButtons(false, 'join');
+            destroyPeerQuietly(peer);
+          }
+        });
+      }
 
       if (conn.open) {
         onConnOpen();
