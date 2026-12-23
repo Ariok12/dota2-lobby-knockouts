@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -472,8 +472,10 @@
                 <option value="radiant">Radiant Captain (Drafts/Bids for Radiant)</option>
                 <option value="dire">Dire Captain (Drafts/Bids for Dire)</option>
                 <option value="spectator">Spectator / Caster (Read-only Live View)</option>
-                <option value="admin">Co-Admin (Full Controls)</option>
               </select>
+            </div>
+            <div class="session-invite-lock-badge" id="joinAdminInviteBadge" hidden>
+              Joining via secret <strong>Co-Admin</strong> invite link
             </div>
             <p class="session-note" id="joinStatusNote">
               In Captain's Mode &amp; Reverse CM, captains can only lock heroes on their own turn. In Auction Mode, captains can only bid for their own team.
@@ -520,6 +522,13 @@
               </div>
               <button type="button" class="btn btn-ghost btn-sm copy-invite-btn" data-invite-role="spectator">Copy Link</button>
             </div>
+            <div class="invite-row invite-row-admin" id="adminInviteRow" hidden>
+              <div>
+                <div class="invite-title invite-admin">Co-Admin Link <span class="invite-secret-tag">Secret</span></div>
+                <div class="invite-sub">Full controls — only joinable with this link (Host-only)</div>
+              </div>
+              <button type="button" class="btn btn-picked btn-sm copy-invite-btn" data-invite-role="admin">Copy Link</button>
+            </div>
           </div>
 
           <div class="session-connected-list" id="modalPeerList"></div>
@@ -538,8 +547,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="heroes.js"></script>
-  <script src="draft-modes.js?v=3"></script>
-  <script src="session.js?v=3"></script>
-  <script src="app.js?v=6"></script>
+  <script src="draft-modes.js?v=4"></script>
+  <script src="session.js?v=4"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
