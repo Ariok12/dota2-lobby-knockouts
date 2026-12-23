@@ -558,6 +558,7 @@
         }
         const ok = callbacks.applyRemoteCMAction({
           action: msg.action,
+          payload: msg.payload,
           role: senderRole,
           reject: (reason) => rejectIntent(conn, reason),
         });
