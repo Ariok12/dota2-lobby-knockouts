@@ -76,7 +76,7 @@
   }
 
   function formatDefaultSeriesName() {
-    return 'TEST';
+    return 'Lobby Series';
   }
 
   function formatTimestamp(iso) {
@@ -574,8 +574,8 @@
     importFileInput: $('importFileInput'),
     copySummaryBtn: $('copySummaryBtn'),
 
-    modeSegmented: $('modeSegmented'),
-    draftModeSegmented: $('draftModeSegmented'),
+    ruleset: $('ruleset'),
+    draftMode: $('draftMode'),
     lockBansToggle: $('lockBansToggle'),
 
     statTotal: $('statTotal'),
@@ -617,7 +617,7 @@
     viewHistory: $('viewHistory'),
     historyCount: $('historyCount'),
 
-    poolRemainingBadge: $('poolRemainingBadge'),
+    toggleDraft: $('toggleDraft'),
     heroSearch: $('heroSearch'),
     clearSearchBtn: $('clearSearchBtn'),
     attrFilters: $('attrFilters'),
@@ -631,7 +631,7 @@
     editTeamsBtn: $('editTeamsBtn'),
     pickedList: $('pickedList'),
     trayGameNum: $('trayGameNum'),
-    traySummary: $('traySummary'),
+    mobileDraftLabel: $('mobileDraftLabel'),
     currentGameTray: $('currentGameTray'),
 
     listBanCount: $('listBanCount'),
@@ -804,18 +804,10 @@
     if (el.newSeriesBtn) el.newSeriesBtn.disabled = isRemoteClient;
     if (el.importBtn) el.importBtn.disabled = isRemoteClient;
 
-    // Mode buttons
-    el.modeSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.mode === series.mode);
-    });
-
-    // Draft mode buttons & action dock hint
-    const activeDraftMode = series.draftMode || 'general';
-    if (el.draftModeSegmented) {
-      el.draftModeSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.draftMode === activeDraftMode);
-      });
-    }
+    el.ruleset.value = series.mode;
+    el.draftMode.value = series.draftMode || 'general';
+    $('mobileTimer').hidden = true;
+    el.generalPriorityWrap.hidden = el.draftMode.value !== 'general';
     if (DM) {
       DM.renderDockHint(series, computed, el);
     }
@@ -830,6 +822,7 @@
     // Brush bar active state
     el.brushBar.querySelectorAll('.brush-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.brush === ui.activeBrush);
+      btn.setAttribute('aria-pressed', String(btn.dataset.brush === ui.activeBrush));
     });
 
     // General mode Last Pick priority selector
@@ -839,6 +832,7 @@
     if (el.generalLastPickSegmented) {
       el.generalLastPickSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.lastPick === generalLp);
+        btn.setAttribute('aria-pressed', String(btn.dataset.lastPick === generalLp));
       });
     }
     if (el.generalPriorityHint) {
@@ -874,23 +868,18 @@
     // Attr filter active state
     el.attrFilters.querySelectorAll('.attr-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.attr === ui.attrFilter);
+      btn.setAttribute('aria-pressed', String(btn.dataset.attr === ui.attrFilter));
     });
 
     // Search clear button visibility
     el.clearSearchBtn.hidden = !ui.searchQuery;
     el.showLockedInGrid.checked = ui.showLockedInGrid;
-
-    // Pool remaining badge
-    el.poolRemainingBadge.textContent = `${computed.counts.left} left`;
   }
 
   function renderKPIsAndMeter(series, computed) {
     const { total, left, banned, picked } = computed.counts;
-    const leftPct = total > 0 ? Math.round((left / total) * 100) : 0;
-
     el.statTotal.textContent = String(total);
     el.statLeft.textContent = String(left);
-    el.statLeftPct.textContent = `${leftPct}%`;
     el.statBanned.textContent = String(banned);
     el.statPicked.textContent = String(picked);
 
@@ -898,17 +887,12 @@
     const wPicked = total > 0 ? (picked / total) * 100 : 0;
     const wBanned = total > 0 ? (banned / total) * 100 : 0;
 
+    el.statLeftPct.textContent = `${Math.round(wLeft)}%`;
     el.meterLeft.style.width = `${wLeft.toFixed(2)}%`;
     el.meterPicked.style.width = `${wPicked.toFixed(2)}%`;
     el.meterBanned.style.width = `${wBanned.toFixed(2)}%`;
 
-    // Status text
-    const modeName = getModeDisplayName(series.mode, series.lockBans);
-    const parts = [`Game ${series.currentGame}`, modeName];
-    if (DM && series.draftMode && series.draftMode !== 'general') {
-      const dmMeta = DM.MODE_META[series.draftMode];
-      if (dmMeta) parts.push(dmMeta.label);
-    }
+    const parts = [getModeDisplayName(series.mode, series.lockBans)];
     if (series.history.length === 0) {
       parts.push('Opening draft');
     } else {
@@ -975,7 +959,7 @@
         <section class="attr-section attr-section-${attrKey}">
           <div class="attr-section-header">
             <h3 class="attr-section-title">
-              <span class="attr-dot attr-${attrKey}"></span>
+              <span class="attribute-icon" aria-hidden="true"></span>
               <span>${ATTR_META[attrKey].label}</span>
             </h3>
             <span class="attr-section-count">${availInAttr} / ${allInAttr.length}</span>
@@ -1049,6 +1033,36 @@
     `;
   }
 
+  function renderRoster(team, name, marks) {
+    const picks = marks.filter((item) => item.status === team);
+    const slots = picks.map(({ hero }) => `
+      <div class="pick-slot" data-hero-id="${hero.id}">
+        <button class="inspect-pick" title="Inspect ${escapeHtml(hero.name)}">
+          <img src="${escapeHtml(hero.img)}" alt="" />
+          <span>${escapeHtml(hero.name)}</span>
+        </button>
+        <button data-action="remove-current" data-hero-id="${hero.id}" aria-label="Remove ${escapeHtml(hero.name)}">×</button>
+      </div>`);
+    // General mode permits extra picks. Keep them visible in additional rows.
+    while (slots.length < 5) {
+      slots.push(`<button class="empty-slot" data-pick-team="${team}" title="Pick for ${escapeHtml(name)}" aria-label="Pick for ${escapeHtml(name)}">+</button>`);
+    }
+    return `
+      <section class="roster roster-${team}">
+        <h3>
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-${team}"/></svg>
+          <span>${escapeHtml(name)}</span>
+          <small>${picks.length} / 5</small>
+        </h3>
+        <div class="pick-slots">${slots.join('')}</div>
+      </section>`;
+  }
+
+  function updateMobileDraftLabel() {
+    const expanded = el.toggleDraft.getAttribute('aria-expanded') === 'true';
+    el.mobileDraftLabel.textContent = expanded ? 'Back to hero pool' : el.toggleDraft.dataset.summary;
+  }
+
   function renderSidebar(series, computed) {
     // Banned list
     el.bannedSectionCount.textContent = String(computed.banned.length);
@@ -1072,37 +1086,39 @@
 
     // Current Game Draft Tray
     const { currentBans, currentPicks } = computed.counts;
-    el.traySummary.textContent = `${currentPicks} ${currentPicks === 1 ? 'pick' : 'picks'} • ${currentBans} ${currentBans === 1 ? 'ban' : 'bans'}`;
+    el.toggleDraft.dataset.summary = `Game ${series.currentGame} draft · ${currentPicks} ${currentPicks === 1 ? 'pick' : 'picks'} · ${currentBans} ${currentBans === 1 ? 'ban' : 'bans'}`;
+    updateMobileDraftLabel();
 
-    if (computed.currentMarksList.length === 0) {
-      el.currentGameTray.innerHTML =
-        `<div class="empty-state">Marks made in this game appear here.</div>`;
-    } else {
-      const chips = computed.currentMarksList
-        .map((item) => {
-          const attrKey = normalizeHeroAttr(item.hero.attr);
-          const initials = getInitials(item.hero.name);
-          const roleLabel =
-            item.status === 'ban'
-              ? 'BAN'
-              : item.status === 'radiant'
-              ? series.teamA
-              : item.status === 'dire'
-              ? series.teamB
-              : 'PLAYED';
-          return `
-            <div class="tray-chip chip-${item.status}" data-hero-id="${item.hero.id}" title="${escapeHtml(item.hero.name + ' • ' + roleLabel + (item.note ? ' • ' + item.note : ''))}">
-              <img class="tray-chip-icon" src="${escapeHtml(item.hero.icon)}" alt="" loading="lazy" />
-              <span class="mini-icon-fallback monogram-${attrKey}" hidden>${escapeHtml(initials)}</span>
-              <span class="tray-chip-name">${escapeHtml(item.hero.name)}</span>
-              <span class="tray-chip-role">${escapeHtml(roleLabel)}</span>
-              <button type="button" class="tray-chip-remove" data-action="remove-current" data-hero-id="${item.hero.id}" aria-label="Remove ${escapeHtml(item.hero.name)}">×</button>
-            </div>
-          `;
-        })
-        .join('');
-      el.currentGameTray.innerHTML = `<div class="tray-chips">${chips}</div>`;
-    }
+    const general = el.draftMode.value === 'general';
+    const rosters = general
+      ? renderRoster('radiant', series.teamA, computed.currentMarksList) +
+        renderRoster('dire', series.teamB, computed.currentMarksList)
+      : '';
+    const chips = computed.currentMarksList
+      .filter(({ status }) => !general || (status !== 'radiant' && status !== 'dire'))
+      .map((item) => {
+        const attrKey = normalizeHeroAttr(item.hero.attr);
+        const initials = getInitials(item.hero.name);
+        const roleLabel =
+          item.status === 'ban'
+            ? 'BAN'
+            : item.status === 'radiant'
+            ? series.teamA
+            : item.status === 'dire'
+            ? series.teamB
+            : 'PLAYED';
+        return `
+          <div class="tray-chip chip-${item.status}" data-hero-id="${item.hero.id}" title="${escapeHtml(item.hero.name + ' • ' + roleLabel + (item.note ? ' • ' + item.note : ''))}">
+            <img class="tray-chip-icon" src="${escapeHtml(item.hero.icon)}" alt="" loading="lazy" />
+            <span class="mini-icon-fallback monogram-${attrKey}" hidden>${escapeHtml(initials)}</span>
+            <span class="tray-chip-name">${escapeHtml(item.hero.name)}</span>
+            <span class="tray-chip-role">${escapeHtml(roleLabel)}</span>
+            <button type="button" class="tray-chip-remove" data-action="remove-current" data-hero-id="${item.hero.id}" aria-label="Remove ${escapeHtml(item.hero.name)}">×</button>
+          </div>
+        `;
+      })
+      .join('');
+    el.currentGameTray.innerHTML = rosters + (chips ? `<div class="tray-chips">${chips}</div>` : '');
   }
 
   function buildRecordItemHtml(item, series) {
@@ -1320,6 +1336,7 @@
   function renderViewTabs() {
     el.viewTabs.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === ui.activeView);
+      btn.setAttribute('aria-pressed', String(btn.dataset.view === ui.activeView));
     });
     el.viewBoard.classList.toggle('active', ui.activeView === 'board');
     el.viewLists.classList.toggle('active', ui.activeView === 'lists');
@@ -1524,6 +1541,10 @@
     const computed = computeHeroStates(series);
     if (DM && series.draftMode && series.draftMode !== 'general') {
       DM.handlePoolHeroClick(heroId, series, computed, getDraftModeContext());
+      if (series.draftMode === 'auction' && series.auction?.activeHeroId === heroId && el.toggleDraft.offsetWidth) {
+        el.toggleDraft.click();
+        el.draftStage.querySelector('.auction-block.is-live')?.scrollIntoView({ block: 'start' });
+      }
       return;
     }
 
@@ -1808,6 +1829,7 @@
   function updateWinnerSegmented() {
     el.winnerSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.winner === ui.finishWinner);
+      btn.setAttribute('aria-pressed', String(btn.dataset.winner === ui.finishWinner));
     });
   }
 
@@ -1815,6 +1837,7 @@
     if (!el.finishLastPickSegmented) return;
     el.finishLastPickSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lastPick === ui.finishLastPick);
+      btn.setAttribute('aria-pressed', String(btn.dataset.lastPick === ui.finishLastPick));
     });
   }
 
@@ -2249,6 +2272,19 @@
   // -------------------------------------------------------------------------
 
   function bindEvents() {
+    $('seriesActions').addEventListener('click', (e) => {
+      if (e.target.closest('button')) e.currentTarget.hidePopover();
+    });
+    let poolScroll = 0;
+    el.toggleDraft.addEventListener('click', () => {
+      const expanded = el.toggleDraft.getAttribute('aria-expanded') === 'true';
+      if (!expanded) poolScroll = window.scrollY;
+      el.toggleDraft.setAttribute('aria-expanded', String(!expanded));
+      updateMobileDraftLabel();
+      if (expanded) window.scrollTo(0, poolScroll);
+      else el.toggleDraft.scrollIntoView({ block: 'start' });
+    });
+
     // Series switch / create / rename
     el.seriesSelect.addEventListener('change', () => {
       if (DM) DM.stopTimer();
@@ -2280,12 +2316,11 @@
       copyText(buildFullSummaryMarkdown(series, computed), 'Copied full summary to clipboard');
     });
 
-    // Ruleset segmented control
-    el.modeSegmented.addEventListener('click', (e) => {
-      const btn = e.target.closest('.seg-btn');
-      if (!btn) return;
-      const mode = btn.dataset.mode;
+    // Restore the authoritative value while a live client awaits a host update.
+    el.ruleset.addEventListener('change', () => {
+      const mode = el.ruleset.value;
       const series = getActiveSeries();
+      if (series) el.ruleset.value = series.mode;
       if (!series || series.mode === mode) return;
       if (LS && LS.isActive()) {
         if (!LS.canControlAdmin()) {
@@ -2304,13 +2339,11 @@
       showToast(`Ruleset switched to ${getModeDisplayName(mode, series.lockBans)}`);
     });
 
-    // Draft Mode segmented control
-    if (el.draftModeSegmented) {
-      el.draftModeSegmented.addEventListener('click', (e) => {
-        const btn = e.target.closest('.seg-btn');
-        if (!btn) return;
-        const draftMode = DM ? DM.normalizeDraftMode(btn.dataset.draftMode) : 'general';
+    if (el.draftMode) {
+      el.draftMode.addEventListener('change', () => {
+        const draftMode = DM ? DM.normalizeDraftMode(el.draftMode.value) : 'general';
         const series = getActiveSeries();
+        if (series) el.draftMode.value = series.draftMode || 'general';
         if (!series || series.draftMode === draftMode) return;
         if (LS && LS.isActive()) {
           if (!LS.canControlAdmin()) {
@@ -2390,6 +2423,7 @@
       ui.activeBrush = btn.dataset.brush;
       el.brushBar.querySelectorAll('.brush-btn').forEach((b) => {
         b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
       });
     });
 
@@ -2492,8 +2526,10 @@
       ui.attrFilter = btn.dataset.attr;
       el.attrFilters.querySelectorAll('.attr-btn').forEach((b) => {
         b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
       });
       renderHeroPool(getActiveSeries(), computeHeroStates(getActiveSeries()));
+      el.heroPoolContainer.scrollTop = 0;
     });
 
     el.showLockedInGrid.addEventListener('change', () => {
@@ -2537,6 +2573,14 @@
     el.pickedList.addEventListener('click', handleSidebarClick);
 
     el.currentGameTray.addEventListener('click', (e) => {
+      const slot = e.target.closest('[data-pick-team]');
+      if (slot) {
+        const brush = el.brushBar.querySelector(`[data-brush="${slot.dataset.pickTeam}"]`);
+        brush.click();
+        if (el.toggleDraft.offsetWidth) el.toggleDraft.click();
+        brush.focus({ preventScroll: true });
+        return;
+      }
       const removeBtn = e.target.closest('[data-action="remove-current"]');
       if (removeBtn) {
         e.stopPropagation();
@@ -2566,7 +2610,7 @@
         if (hero) showToast(`Removed ${hero.name} from current draft`);
         return;
       }
-      const chip = e.target.closest('.tray-chip');
+      const chip = e.target.closest('.tray-chip, .pick-slot');
       if (chip) {
         openHeroModal(Number(chip.dataset.heroId));
       }
@@ -2703,6 +2747,8 @@
           ui.activeView = 'board';
           renderViewTabs();
         }
+        el.toggleDraft.setAttribute('aria-expanded', 'false');
+        updateMobileDraftLabel();
         el.heroSearch.focus();
         el.heroSearch.select();
       }

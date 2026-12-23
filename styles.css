@@ -4,35 +4,34 @@
    ========================================================================== */
 
 :root {
-  /* Surfaces (Frosted Glassmorphism Palette) */
-  --bg-canvas: #070a10;
-  --bg-panel: rgba(16, 22, 35, 0.62);
+  --red: #ff7176;
+  --coral: #ff8366;
+  --mint: #50dab1;
+  --gold: #eac183;
+  /* Surfaces */
+  --bg-canvas: #0c0e13;
+  --bg-panel: #15181f;
   --bg-panel-elevated: rgba(20, 27, 43, 0.72);
-  --bg-card: rgba(23, 31, 48, 0.66);
-  --bg-card-hover: rgba(31, 41, 63, 0.82);
-  --bg-input: rgba(10, 14, 24, 0.62);
+  --bg-card: #20242d;
+  --bg-card-hover: #303541;
+  --bg-input: #101218;
   --bg-backdrop: rgba(4, 6, 12, 0.72);
 
   /* Glassmorphism Optics */
-  --glass-blur: blur(18px) saturate(165%);
+  --glass-blur: none;
   --glass-blur-heavy: blur(26px) saturate(180%);
-  --glass-sheen: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.08) 0%,
-    rgba(255, 255, 255, 0.02) 42%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  --glass-sheen: none;
 
   /* Borders & Specular Bevels */
   --border-subtle: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.16);
   --border-hover: rgba(255, 255, 255, 0.28);
-  --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --inner-bevel: inset 0 1px 0 rgba(255,255,255,.025);
 
   /* Text */
   --text-primary: #edf2f7;
-  --text-secondary: #a8b6cb;
-  --text-muted: #8c9db5;
+  --text-secondary: #bec3ce;
+  --text-muted: #959dad;
 
   /* Semantic Status Colors (Colorblind-friendly 4-way separation) */
   --color-left: #22c55e;
@@ -80,11 +79,11 @@
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-lg: 10px;
   --radius-pill: 999px;
 
   /* Shadows */
-  --shadow-panel: 0 14px 36px rgba(0, 0, 0, 0.42), 0 2px 10px rgba(0, 0, 0, 0.24), var(--inner-bevel);
+  --shadow-panel: none;
   --shadow-card: 0 8px 22px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.72), var(--inner-bevel);
 
@@ -123,76 +122,6 @@ body {
   line-height: 1.45;
   color: var(--text-primary);
   background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(1250px 560px at 12% -6%, rgba(239, 68, 68, 0.12), transparent 62%),
-    radial-gradient(1080px 520px at 88% -4%, rgba(249, 115, 22, 0.11), transparent 60%),
-    radial-gradient(960px 640px at 50% 106%, rgba(52, 211, 153, 0.09), transparent 64%),
-    radial-gradient(760px 520px at 78% 54%, rgba(192, 132, 252, 0.06), transparent 65%);
-  background-attachment: fixed;
-}
-
-/* Ambient Floating Aurora Orbs behind Glass Surfaces */
-body::before,
-body::after {
-  content: "";
-  position: fixed;
-  pointer-events: none;
-  z-index: -1;
-  border-radius: 50%;
-  filter: blur(72px);
-  will-change: transform;
-}
-
-body::before {
-  top: -120px;
-  left: -90px;
-  width: 540px;
-  height: 540px;
-  background: radial-gradient(
-    circle,
-    rgba(52, 211, 153, 0.16) 0%,
-    rgba(56, 189, 248, 0.09) 45%,
-    transparent 72%
-  );
-  animation: ambientOrbDriftA 22s ease-in-out infinite alternate;
-}
-
-body::after {
-  right: -110px;
-  bottom: -130px;
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(
-    circle,
-    rgba(249, 115, 22, 0.15) 0%,
-    rgba(192, 132, 252, 0.1) 46%,
-    transparent 72%
-  );
-  animation: ambientOrbDriftB 26s ease-in-out infinite alternate;
-}
-
-@keyframes ambientOrbDriftA {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(90px, 55px, 0) scale(1.08);
-  }
-  100% {
-    transform: translate3d(35px, 125px, 0) scale(0.96);
-  }
-}
-
-@keyframes ambientOrbDriftB {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-105px, -65px, 0) scale(1.1);
-  }
-  100% {
-    transform: translate3d(-45px, -135px, 0) scale(0.95);
-  }
 }
 
 button,
@@ -264,117 +193,6 @@ img {
 .monogram-uni {
   background: #362352;
   color: #d8b4fe;
-}
-
-/* ==========================================================================
-   App Shell & Topbar
-   ========================================================================== */
-
-.app-shell {
-  width: 100%;
-  max-width: 1580px;
-  margin: 0 auto;
-  padding: 14px 22px 48px;
-}
-
-.topbar {
-  position: sticky;
-  top: 8px;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 10px 16px;
-  margin-bottom: 14px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0) 100%),
-    rgba(15, 21, 34, 0.68);
-  backdrop-filter: var(--glass-blur-heavy);
-  -webkit-backdrop-filter: var(--glass-blur-heavy);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow:
-    0 16px 38px rgba(0, 0, 0, 0.46),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transition: border-color var(--ease-float), box-shadow var(--ease-float), transform var(--ease-float);
-}
-
-.topbar:hover {
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  color: #fca5a5;
-  background: linear-gradient(145deg, rgba(239, 68, 68, 0.28), rgba(249, 115, 22, 0.14) 55%, rgba(17, 22, 34, 0.78));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(248, 113, 113, 0.52);
-  border-radius: 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 20px rgba(239, 68, 68, 0.26);
-  animation: emblemFloat 5.2s ease-in-out infinite;
-}
-
-@keyframes emblemFloat {
-  0%, 100% {
-    transform: translateY(0);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px rgba(239, 68, 68, 0.22);
-  }
-  50% {
-    transform: translateY(-3px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 11px 24px rgba(249, 115, 22, 0.34);
-  }
-}
-
-.brand-title {
-  margin: 0;
-  font-family: var(--font-brand);
-  font-size: 1.2rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1.15;
-  color: #f8fafc;
-}
-
-.brand-subtitle {
-  margin: 2px 0 0;
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-  text-transform: uppercase;
-}
-
-.topbar-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.series-picker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-right: 8px;
-  margin-right: 2px;
-  border-right: 1px solid var(--border-subtle);
 }
 
 /* ==========================================================================
@@ -730,47 +548,6 @@ img {
   color: #fde68a;
 }
 
-/* ==========================================================================
-   Command Bar (Mode + Lock Bans + KPI Strip)
-   ========================================================================== */
-
-.command-bar {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.mode-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 10px 14px;
-  background: var(--glass-sheen), var(--bg-panel);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
-  transition: transform var(--ease-float), border-color var(--ease-float), box-shadow var(--ease-float);
-}
-
-.mode-group:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
-}
-
-.mode-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
 .segmented {
   display: inline-flex;
   align-items: center;
@@ -871,188 +648,6 @@ img {
   color: #fecaca;
 }
 
-/* KPI Strip */
-.kpi-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(112px, 1fr));
-  gap: 10px;
-  flex: 1;
-  min-width: min(100%, 460px);
-}
-
-.kpi-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 9px 14px;
-  background: var(--glass-sheen), var(--bg-panel);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
-  overflow: hidden;
-  animation: kpiFloat 6.4s ease-in-out infinite;
-  transition: transform var(--ease-float), border-color var(--ease-float), box-shadow var(--ease-float);
-}
-
-.kpi-card:nth-child(2) { animation-delay: -1.6s; }
-.kpi-card:nth-child(3) { animation-delay: -3.2s; }
-.kpi-card:nth-child(4) { animation-delay: -4.8s; }
-
-.kpi-card::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -120%;
-  width: 65%;
-  height: 100%;
-  background: linear-gradient(
-    105deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.08) 50%,
-    transparent 100%
-  );
-  transform: skewX(-20deg);
-  transition: left 560ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-
-.kpi-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--border-hover);
-  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.5), var(--inner-bevel);
-}
-
-.kpi-card:hover::after {
-  left: 155%;
-}
-
-@keyframes kpiFloat {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2.5px);
-  }
-}
-
-.kpi-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--text-muted);
-}
-
-.kpi-total::before { background: #64748b; }
-.kpi-left::before { background: var(--color-left); }
-.kpi-banned::before { background: var(--color-banned); }
-.kpi-picked::before { background: var(--color-picked); }
-
-.kpi-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-muted);
-}
-
-.kpi-value {
-  font-family: var(--font-mono);
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  margin-top: 2px;
-  color: var(--text-primary);
-}
-
-.kpi-left .kpi-value { color: #4ade80; }
-.kpi-banned .kpi-value { color: #f87171; }
-.kpi-picked .kpi-value { color: #fbbf24; }
-
-.kpi-sub {
-  position: absolute;
-  right: 12px;
-  bottom: 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #86efac;
-  opacity: 0.85;
-}
-
-/* ==========================================================================
-   Pool Progress Meter
-   ========================================================================== */
-
-.pool-meter {
-  margin-bottom: 12px;
-  padding: 10px 14px;
-  background: var(--glass-sheen), var(--bg-panel);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
-}
-
-.meter-track {
-  display: flex;
-  width: 100%;
-  height: 9px;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: #0a0d13;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.meter-seg {
-  height: 100%;
-  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.meter-left { background: linear-gradient(90deg, #16a34a, #22c55e); }
-.meter-picked { background: linear-gradient(90deg, #d97706, #f59e0b); }
-.meter-banned { background: linear-gradient(90deg, #dc2626, #ef4444); }
-
-.meter-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 7px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-#seriesStatusText {
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-#meterLegend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-#meterLegend .dot {
-  margin-left: 8px;
-}
-
-#meterLegend .dot:first-child {
-  margin-left: 0;
-}
-
 /* ==========================================================================
    Bo5 Rolling Unlock Banner
    ========================================================================== */
@@ -1114,176 +709,6 @@ img {
   vertical-align: 1px;
 }
 
-/* ==========================================================================
-   Action Dock
-   ========================================================================== */
-
-.action-dock {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-  padding: 10px 14px;
-  background: var(--glass-sheen), var(--bg-panel-elevated);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-panel);
-}
-
-.dock-left,
-.dock-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.dock-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.brush-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.brush-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 13px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--inner-bevel);
-  transition: background var(--ease-fast), border-color var(--ease-fast), color var(--ease-fast), box-shadow var(--ease-fast);
-}
-
-.brush-btn:hover {
-  background: var(--bg-card-hover);
-  color: var(--text-primary);
-  border-color: var(--border-strong);
-}
-
-.brush-btn.active[data-brush="ban"] {
-  background: rgba(239, 68, 68, 0.2);
-  border-color: var(--color-banned);
-  color: #fecaca;
-  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.3), 0 0 16px rgba(239, 68, 68, 0.24);
-}
-
-.brush-btn.active[data-brush="radiant"] {
-  background: rgba(52, 211, 153, 0.18);
-  border-color: var(--color-radiant);
-  color: #a7f3d0;
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 0 16px rgba(52, 211, 153, 0.22);
-}
-
-.brush-btn.active[data-brush="dire"] {
-  background: rgba(249, 115, 22, 0.18);
-  border-color: var(--color-dire);
-  color: #fed7aa;
-  box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.28), 0 0 16px rgba(249, 115, 22, 0.22);
-}
-
-.brush-btn.active[data-brush="played"] {
-  background: rgba(245, 158, 11, 0.18);
-  border-color: var(--color-picked);
-  color: #fde68a;
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.28), 0 0 16px rgba(245, 158, 11, 0.22);
-}
-
-#currentGameNumBadge {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ==========================================================================
-   View Tabs (Underline Style)
-   ========================================================================== */
-
-.view-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.tab-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 14px 11px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: transparent;
-  border: 0;
-  transition: color var(--ease-fast);
-}
-
-.tab-btn::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: transparent;
-  transition: background var(--ease-fast), box-shadow var(--ease-fast);
-}
-
-.tab-btn:hover {
-  color: var(--text-primary);
-}
-
-.tab-btn.active {
-  color: #f8fafc;
-}
-
-.tab-btn.active::after {
-  background: var(--color-dire);
-  box-shadow: 0 0 10px rgba(249, 115, 22, 0.65);
-}
-
-.tab-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-}
-
-.tab-btn.active .tab-count {
-  background: var(--color-dire-soft);
-  color: #fdba74;
-}
-
 .view-pane {
   display: none;
 }
@@ -1316,7 +741,7 @@ img {
 }
 
 /* ==========================================================================
-   Panels (Shared Frosted Glass)
+   Panels (Shared)
    ========================================================================== */
 
 .panel {
@@ -1371,84 +796,6 @@ img {
 }
 
 /* ==========================================================================
-   Draft Board Layout
-   ========================================================================== */
-
-.board-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 370px;
-  gap: 16px;
-  align-items: start;
-}
-
-.pool-filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.attr-filters {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  gap: 2px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-}
-
-.attr-btn {
-  height: 26px;
-  padding: 0 9px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-muted);
-  transition: background var(--ease-fast), color var(--ease-fast);
-}
-
-.attr-btn:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.attr-btn.active {
-  background: var(--bg-card-hover);
-  color: #f8fafc;
-}
-
-.attr-btn.attr-str.active { background: rgba(224, 82, 82, 0.22); color: #fca5a5; }
-.attr-btn.attr-agi.active { background: rgba(62, 196, 109, 0.22); color: #86efac; }
-.attr-btn.attr-int.active { background: rgba(77, 166, 255, 0.22); color: #93c5fd; }
-.attr-btn.attr-uni.active { background: rgba(192, 132, 252, 0.22); color: #d8b4fe; }
-
-.mini-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  user-select: none;
-}
-
-.mini-check input {
-  margin: 0;
-  accent-color: var(--color-dire);
-}
-
-/* ==========================================================================
    Hero Pool & Attribute Sections
    ========================================================================== */
 
@@ -1462,68 +809,6 @@ img {
   display: flex;
   flex-direction: column;
   gap: 9px;
-}
-
-.attr-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 11px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.025);
-  border-left: 3px solid var(--text-muted);
-}
-
-.attr-section-str .attr-section-header {
-  border-left-color: var(--attr-str);
-  background: linear-gradient(90deg, rgba(224, 82, 82, 0.14), rgba(224, 82, 82, 0.01) 60%);
-}
-
-.attr-section-agi .attr-section-header {
-  border-left-color: var(--attr-agi);
-  background: linear-gradient(90deg, rgba(62, 196, 109, 0.14), rgba(62, 196, 109, 0.01) 60%);
-}
-
-.attr-section-int .attr-section-header {
-  border-left-color: var(--attr-int);
-  background: linear-gradient(90deg, rgba(77, 166, 255, 0.14), rgba(77, 166, 255, 0.01) 60%);
-}
-
-.attr-section-uni .attr-section-header {
-  border-left-color: var(--attr-uni);
-  background: linear-gradient(90deg, rgba(192, 132, 252, 0.14), rgba(192, 132, 252, 0.01) 60%);
-}
-
-.attr-section-title {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-primary);
-}
-
-.attr-section-str .attr-section-title { color: #f48c8c; }
-.attr-section-agi .attr-section-title { color: #78dc9a; }
-.attr-section-int .attr-section-title { color: #87c2ff; }
-.attr-section-uni .attr-section-title { color: #d8b4fe; }
-
-.attr-section-count {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-
-.hero-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
-  gap: 7px;
 }
 
 /* ==========================================================================
@@ -1855,22 +1140,6 @@ img {
    Right Sidebar (Banned, Picked, Current Draft Tray)
    ========================================================================== */
 
-.sidebar {
-  position: sticky;
-  top: 84px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.record-panel {
-  padding: 13px 14px;
-}
-
-.panel-banned { border-top: 2px solid rgba(239, 68, 68, 0.65); }
-.panel-picked { border-top: 2px solid rgba(245, 158, 11, 0.65); }
-.panel-current { border-top: 2px solid rgba(249, 115, 22, 0.65); }
-
 .record-header {
   display: flex;
   align-items: center;
@@ -1896,12 +1165,6 @@ img {
   flex-direction: column;
   gap: 6px;
   max-height: 290px;
-  overflow-y: auto;
-  padding-right: 3px;
-}
-
-.current-tray {
-  max-height: 240px;
   overflow-y: auto;
   padding-right: 3px;
 }
@@ -2622,6 +1885,8 @@ img {
 }
 
 .modal-card {
+  min-width: 0;
+  max-height: calc(100dvh - 40px);
   width: 100%;
   max-width: 470px;
   background:
@@ -2632,7 +1897,7 @@ img {
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-modal);
-  overflow: hidden;
+  overflow: auto;
   animation: modalRise 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -2864,42 +2129,8 @@ img {
    Responsive Breakpoints
    ========================================================================== */
 
-@media (max-width: 1100px) {
-  .board-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-
-  .panel-current {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 860px) {
-  .app-shell {
-    padding: 12px 14px 40px;
-  }
-
-  .topbar {
-    position: static;
-  }
-
-  .kpi-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-width: 100%;
-  }
-
   .lists-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
     grid-template-columns: 1fr;
   }
 
@@ -2910,20 +2141,11 @@ img {
 }
 
 @media (max-width: 580px) {
-  .hero-grid {
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-    gap: 5px;
-  }
-
+  .modal-backdrop { padding: 10px; grid-template-columns: minmax(0, 1fr); }
+  .modal-card .segmented, .modal-footer-btns { flex-wrap: wrap; }
+  .modal-card .seg-btn { white-space: normal; overflow-wrap: anywhere; }
   .clean-list-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-
-  .series-picker {
-    padding-right: 0;
-    margin-right: 0;
-    border-right: 0;
-    width: 100%;
   }
 
   .control-select {
@@ -2941,33 +2163,11 @@ img {
     width: 100%;
   }
 
-  .search-wrap {
-    flex: 1;
-    min-width: 150px;
-  }
-
-  .dock-right {
-    width: 100%;
-    justify-content: flex-start;
-  }
 }
 
 /* ==========================================================================
    Structured Draft Modes (Command Bar, Dock Hint, CM / Reverse CM, Auction)
    ========================================================================== */
-
-/* Command Bar & Action Dock Additions */
-.mode-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.mode-stack .mode-group {
-  padding: 8px 12px;
-}
 
 .dock-mode-hint {
   display: flex;
@@ -4374,13 +3574,6 @@ button.cm-slot:hover {
     padding: 8px 10px;
   }
 
-  .mode-stack .mode-group {
-    width: 100%;
-  }
-
-  .mode-stack .segmented {
-    flex-wrap: wrap;
-  }
 }
 
 
@@ -4998,10 +4191,6 @@ button.cm-slot:hover {
     scroll-behavior: auto !important;
   }
 
-  body::before,
-  body::after,
-  .brand-mark,
-  .kpi-card,
   .auction-hero-frame,
   .cm-slot.is-active-slot {
     animation: none !important;
@@ -5090,17 +4279,6 @@ button.cm-slot:hover {
 /* ==========================================================================
    First Pick / Last Pick Priority Controls & Badges
    ========================================================================== */
-
-/* 1. General Mode Dock Priority Picker */
-.priority-picker {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding-left: 12px;
-  margin-left: 4px;
-  border-left: 1px solid var(--border-subtle);
-}
 
 .segmented-sm {
   height: 30px;
@@ -5370,15 +4548,6 @@ button.cm-slot:hover {
 
 /* Responsive Priority Controls */
 @media (max-width: 860px) {
-  .priority-picker {
-    width: 100%;
-    padding-left: 0;
-    padding-top: 8px;
-    margin-left: 0;
-    border-left: 0;
-    border-top: 1px solid var(--border-subtle);
-  }
-
   .cm-priority-bar {
     gap: 8px 10px;
   }
@@ -5550,54 +4719,6 @@ button.cm-slot:hover {
   font-weight: 700;
 }
 
-/* ==========================================================================
-   Floating Corner Guide Button & How to Use Modal
-   ========================================================================== */
-
-.guide-fab {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 45;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px 0 10px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(251, 146, 60, 0.45);
-  background: rgba(15, 20, 31, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #f8fafc;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(249, 115, 22, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  cursor: pointer;
-  transition: transform var(--ease-fast), border-color var(--ease-fast), background var(--ease-fast), box-shadow var(--ease-fast);
-}
-
-.guide-fab:hover {
-  transform: translateY(-2px);
-  border-color: var(--color-dire);
-  background: rgba(23, 30, 46, 0.94);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), 0 0 22px rgba(249, 115, 22, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-.guide-fab-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #0b0e14;
-  background: linear-gradient(135deg, #fb923c, #f59e0b);
-}
-
 .modal-card-guide {
   max-width: 640px;
 }
@@ -5713,100 +4834,9 @@ button.cm-slot:hover {
 }
 
 @media (max-width: 640px) {
-  .guide-fab {
-    right: 12px;
-    bottom: 12px;
-    padding: 0 10px;
-    height: 36px;
-  }
-
-  .guide-fab-label {
-    display: none;
-  }
-
   .guide-grid {
     grid-template-columns: 1fr;
   }
-}
-
-/* ==========================================================================
-   Dota 2 In-Game Split Draft Layout
-   Left: 2×2 Attribute Hero Portrait Grid | Right: Teams, Phases & Records
-   ========================================================================== */
-
-.board-layout {
-  grid-template-columns: minmax(0, 1.38fr) minmax(420px, 0.92fr);
-  gap: 14px;
-  align-items: start;
-}
-
-/* 2×2 In-Game Attribute Grid (STR | AGI / INT | UNI) */
-.hero-pool-container {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: start;
-}
-
-.hero-pool-container:has(.attr-section:only-child),
-.hero-pool-container:has(.empty-state) {
-  grid-template-columns: 1fr;
-}
-
-.hero-pool-container .attr-section {
-  padding: 9px 10px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: rgba(11, 14, 20, 0.42);
-  gap: 8px;
-}
-
-.hero-pool-container .attr-section-str {
-  border-top: 2px solid rgba(224, 82, 82, 0.65);
-}
-
-.hero-pool-container .attr-section-agi {
-  border-top: 2px solid rgba(62, 196, 109, 0.65);
-}
-
-.hero-pool-container .attr-section-int {
-  border-top: 2px solid rgba(77, 166, 255, 0.65);
-}
-
-.hero-pool-container .attr-section-uni {
-  border-top: 2px solid rgba(192, 132, 252, 0.65);
-}
-
-.hero-grid {
-  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
-  gap: 5px;
-}
-
-.hero-pool-container:has(.attr-section:only-child) .hero-grid {
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 6px;
-}
-
-.hero-card .hero-name {
-  font-size: 9.2px;
-  padding: 2px 3px;
-}
-
-.hero-card .hero-badge {
-  font-size: 7.5px;
-  padding: 1px 3px;
-}
-
-/* Right Side: Sticky Teams, Phases & Records Panel */
-.sidebar {
-  position: sticky;
-  top: 76px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: calc(100vh - 92px);
-  overflow-y: auto;
-  padding-right: 2px;
 }
 
 .sidebar .draft-stage {
@@ -5889,12 +4919,14 @@ button.cm-slot:hover {
 
 .sidebar .auction-spotlight {
   flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 12px;
 }
 
 .sidebar .auction-hero-frame {
-  max-width: 150px;
+  max-width: 104px;
   flex-shrink: 0;
 }
 
@@ -5904,619 +4936,583 @@ button.cm-slot:hover {
   max-height: 220px;
 }
 
-/* Responsive: Stack gracefully on narrower screens */
-@media (max-width: 1220px) {
-  .board-layout {
-    grid-template-columns: minmax(0, 1fr) 390px;
-  }
 
-  .hero-pool-container {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-grid {
-    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  }
-}
-
-@media (max-width: 1020px) {
-  .board-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    position: static;
-    max-height: none;
-    overflow-y: visible;
-    padding-right: 0;
-    order: -1;
-  }
-
-  .sidebar .cm-rosters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .hero-pool-container {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  .hero-pool-container,
-  .sidebar .cm-rosters,
-  .sidebar .auction-bid-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar .auction-spotlight {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
-
-/* Ensure bottom-right ? How to Use pill never overlaps Dire team panel or footer */
+/* Draft workspace */
 .app-shell {
-  padding-bottom: 64px;
+  --gutter: clamp(16px, 2vw, 36px);
+  max-width: 2100px;
+  margin: auto;
+  padding: 0 var(--gutter) 18px;
 }
 
-.sidebar {
-  padding-bottom: 54px;
+.ui-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
-.guide-fab {
-  right: 14px;
-  bottom: 12px;
-  height: 32px;
-  padding: 0 11px 0 7px;
-  font-size: 11.5px;
+button:focus-visible, .toggle-chip input:focus-visible + .toggle-track {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
-.guide-fab-icon {
-  width: 19px;
-  height: 19px;
-  font-size: 11px;
-}
-
-/* ==========================================================================
-   Independent Split Scrolling & Full-Page UI Polish
-   ========================================================================== */
-
-/* Tighter, cleaner top chrome so more heroes + team panels fit above the fold */
-.app-shell {
-  max-width: 1640px;
-  padding: 10px 16px 48px;
+.topbar, .brand, .view-tabs, .tab-btn, .topbar-controls, .utility,
+.series-field, .stats, .pool-toolbar, .actions, #generalBrushWrap, #brushBar,
+.brush-btn, #attrFilters, .show-locked, .finish-actions, .sidebar h2, .sidebar h3 {
+  display: flex;
+  align-items: center;
 }
 
 .topbar {
-  padding: 8px 14px;
-  margin-bottom: 9px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
+  min-height: 68px;
+  background: #12151b;
+  border-bottom: 1px solid var(--border-subtle);
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand {
+  margin: 0;
   gap: 12px;
-  border-color: rgba(255, 255, 255, 0.11);
-  background: rgba(14, 19, 31, 0.88);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44), var(--inner-bevel);
+  font: 700 clamp(16px, 1.42vw, 21px) var(--font-brand);
+  color: #f4eee3;
+  white-space: nowrap;
+  letter-spacing: .02em;
 }
 
-.brand-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-}
+.brand svg { width: 34px; }
+.game-name { color: var(--gold); }
+.view-tabs { align-self: stretch; gap: clamp(16px, 2.4vw, 40px); }
 
-.brand-title {
-  font-size: 1.08rem;
-  letter-spacing: 0.055em;
-}
-
-.brand-subtitle {
-  font-size: 10.5px;
-  letter-spacing: 0.05em;
-}
-
-.topbar-controls {
-  gap: 6px;
-}
-
-.topbar .btn,
-.topbar .control-select {
-  height: 32px;
-  line-height: 30px;
-  font-size: 12px;
-}
-
-.series-picker {
-  gap: 5px;
-  padding-right: 7px;
-  margin-right: 1px;
-}
-
-.command-bar {
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.mode-stack {
-  gap: 6px;
-}
-
-.mode-group {
-  padding: 5px 10px;
-  border-radius: var(--radius-md);
-}
-
-.kpi-strip {
-  gap: 8px;
-}
-
-.kpi-card {
-  padding: 7px 13px;
-  border-radius: var(--radius-md);
-  border-color: rgba(255, 255, 255, 0.1);
-  transition: transform var(--ease-fast), border-color var(--ease-fast);
-}
-
-.kpi-card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-.kpi-value {
-  font-size: 1.38rem;
-}
-
-.pool-meter {
-  padding: 7px 12px;
-  margin-bottom: 8px;
-  border-radius: var(--radius-md);
-}
-
-.meter-track {
-  height: 7px;
-  border-radius: var(--radius-pill);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-
-.meter-meta {
-  font-size: 11.5px;
-  margin-top: 5px;
-}
-
-.action-dock {
-  padding: 7px 12px;
-  margin-bottom: 8px;
-  gap: 10px;
-  border-radius: var(--radius-md);
-}
-
-.view-tabs {
-  margin-bottom: 10px;
-  gap: 6px;
-}
-
-.tab-btn {
-  padding: 7px 13px;
-  font-size: 12.5px;
-}
-
-/* Independent Scroll Panes on Desktop:
-   - Hero pool scrolls inside its own fixed panel with pinned search/filters
-   - Right sidebar (Teams, Phases, Records) scrolls independently beside it
-   - Scrolling either pane never drags the whole page around */
-@media (min-width: 1021px) {
-  .board-layout {
-    grid-template-columns: minmax(0, 1.36fr) minmax(430px, 0.94fr);
-    gap: 12px;
-    align-items: start;
-  }
-
-  .pool-panel {
-    position: sticky;
-    top: 66px;
-    display: flex;
-    flex-direction: column;
-    height: calc(100vh - 82px);
-    max-height: calc(100vh - 82px);
-    padding: 12px 10px 10px 12px;
-    overflow: hidden;
-    border-color: rgba(255, 255, 255, 0.11);
-  }
-
-  .pool-panel .panel-header {
-    flex: 0 0 auto;
-    margin-bottom: 10px;
-    padding: 0 4px 10px 0;
-    border-bottom: 1px solid var(--border-subtle);
-    gap: 8px;
-  }
-
-  .hero-pool-container {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding: 2px 6px 14px 0;
-  }
-
-  .sidebar {
-    position: sticky;
-    top: 66px;
-    height: calc(100vh - 82px);
-    max-height: calc(100vh - 82px);
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding: 0 6px 56px 0;
-    gap: 10px;
-  }
-}
-
-/* Crisp Slim Scrollbars for Independent Panes */
-.hero-pool-container::-webkit-scrollbar,
-.sidebar::-webkit-scrollbar {
-  width: 6px;
-}
-
-.hero-pool-container::-webkit-scrollbar-track,
-.sidebar::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: var(--radius-pill);
-}
-
-.hero-pool-container::-webkit-scrollbar-thumb {
-  background: rgba(52, 211, 153, 0.34);
-  border-radius: var(--radius-pill);
-  transition: background var(--ease-fast);
-}
-
-.hero-pool-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(52, 211, 153, 0.62);
-}
-
-.sidebar::-webkit-scrollbar-thumb {
-  background: rgba(251, 146, 60, 0.36);
-  border-radius: var(--radius-pill);
-  transition: background var(--ease-fast);
-}
-
-.sidebar::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 146, 60, 0.66);
-}
-
-.hero-pool-container,
-.sidebar {
-  scrollbar-width: thin;
-}
-
-.hero-pool-container {
-  scrollbar-color: rgba(52, 211, 153, 0.4) rgba(255, 255, 255, 0.03);
-}
-
-.sidebar {
-  scrollbar-color: rgba(251, 146, 60, 0.42) rgba(255, 255, 255, 0.03);
-}
-
-/* Refined Hero Card & Attribute Section Polish */
-.hero-pool-container .attr-section {
-  background: linear-gradient(180deg, rgba(16, 22, 34, 0.72), rgba(10, 14, 22, 0.56));
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-.hero-card {
-  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 150ms ease, box-shadow 150ms ease, filter 150ms ease;
-}
-
-.hero-card.is-available:hover {
-  transform: translateY(-2px) scale(1.03);
-  z-index: 4;
-  border-color: rgba(255, 255, 255, 0.45);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 12px rgba(255, 255, 255, 0.1);
-}
-
-.hero-card:focus-visible {
-  outline: 2px solid var(--color-dire);
-  outline-offset: 2px;
-  z-index: 5;
-}
-
-/* Consistent Polish on Right Stage & Records */
-.sidebar .draft-stage-card {
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), var(--inner-bevel);
-}
-
-.sidebar .record-panel {
-  border-color: rgba(255, 255, 255, 0.09);
-}
-
-.sidebar .cm-team-panel {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-/* Subtle polish on lists & history panels */
-.list-card,
-.history-panel {
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-.panel-hint {
-  font-size: 11.5px;
+.tab-btn, .utility {
+  background: transparent;
+  border: 0;
   color: var(--text-muted);
 }
 
-/* Responsive fallback: natural full-page scrolling below 1020px */
-@media (max-width: 1020px) {
-  .pool-panel,
-  .sidebar {
-    position: static;
-    height: auto;
-    max-height: none;
-    overflow: visible;
-    padding-right: 0;
-  }
-
-  .hero-pool-container {
-    overflow: visible;
-    padding-right: 0;
-  }
-}
-
-/* Compact, unobtrusive corner guide button */
-.guide-fab {
-  right: 14px;
-  bottom: 12px;
-  height: 32px;
-  padding: 0 11px 0 7px;
-  font-size: 11.5px;
-  border-color: rgba(251, 146, 60, 0.48);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), 0 0 14px rgba(249, 115, 22, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-/* ==========================================================================
-   True Zero-Page-Drag App Shell (Desktop Draft Board) + Final Audit Fixes
-   ========================================================================== */
-
-@media (min-width: 1021px) {
-  body:has(#viewBoard.active) {
-    height: 100vh;
-    overflow: hidden;
-  }
-
-  body:has(#viewBoard.active) .app-shell {
-    height: 100vh;
-    padding: 8px 14px 10px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  body:has(#viewBoard.active) .topbar {
-    position: relative;
-    top: 0;
-    flex: 0 0 auto;
-    padding: 6px 12px;
-    margin-bottom: 6px;
-  }
-
-  body:has(#viewBoard.active) .command-bar {
-    flex: 0 0 auto;
-    margin-bottom: 6px;
-    gap: 8px;
-  }
-
-  body:has(#viewBoard.active) .mode-stack {
-    gap: 4px;
-  }
-
-  body:has(#viewBoard.active) .mode-group {
-    padding: 4px 9px;
-  }
-
-  body:has(#viewBoard.active) .kpi-card {
-    padding: 5px 12px;
-  }
-
-  body:has(#viewBoard.active) .kpi-value {
-    font-size: 1.24rem;
-  }
-
-  body:has(#viewBoard.active) .pool-meter {
-    flex: 0 0 auto;
-    padding: 5px 11px;
-    margin-bottom: 6px;
-  }
-
-  body:has(#viewBoard.active) .unlocked-banner {
-    flex: 0 0 auto;
-    margin-bottom: 6px;
-  }
-
-  body:has(#viewBoard.active) .action-dock {
-    flex: 0 0 auto;
-    padding: 5px 10px;
-    margin-bottom: 6px;
-  }
-
-  body:has(#viewBoard.active) .view-tabs {
-    flex: 0 0 auto;
-    margin-bottom: 7px;
-  }
-
-  body:has(#viewBoard.active) .tab-btn {
-    padding: 6px 12px;
-  }
-
-  body:has(#viewBoard.active) .main-content {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  body:has(#viewBoard.active) #viewBoard.active {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  body:has(#viewBoard.active) .board-layout {
-    flex: 1 1 auto;
-    min-height: 0;
-    height: 100%;
-    align-items: stretch;
-  }
-
-  body:has(#viewBoard.active) .pool-panel {
-    position: static;
-    top: auto;
-    height: 100%;
-    max-height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    padding: 10px 8px 8px 11px;
-  }
-
-  body:has(#viewBoard.active) .hero-pool-container {
-    flex: 1 1 auto;
-    min-height: 0;
-    height: auto;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding: 2px 6px 16px 0;
-  }
-
-  body:has(#viewBoard.active) .sidebar {
-    position: static;
-    top: auto;
-    height: 100%;
-    max-height: 100%;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    padding: 0 6px 52px 0;
-    gap: 9px;
-  }
-}
-
-/* Even sharper, clearly visible independent scrollbars */
-.hero-pool-container::-webkit-scrollbar,
-.sidebar::-webkit-scrollbar {
-  width: 7px;
-}
-
-.hero-pool-container::-webkit-scrollbar-thumb {
-  background: rgba(52, 211, 153, 0.5);
-}
-
-.hero-pool-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(52, 211, 153, 0.82);
-}
-
-.sidebar::-webkit-scrollbar-thumb {
-  background: rgba(251, 146, 60, 0.52);
-}
-
-.sidebar::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 146, 60, 0.85);
-}
-
-.hero-pool-container {
-  scrollbar-color: rgba(52, 211, 153, 0.55) rgba(255, 255, 255, 0.04);
-}
-
-.sidebar {
-  scrollbar-color: rgba(251, 146, 60, 0.58) rgba(255, 255, 255, 0.04);
-}
-
-/* Compact Captain's Mode right panel so Radiant & Dire fit cleaner above the fold */
-.sidebar .draft-stage-card {
-  padding: 10px;
-}
-
-.sidebar .draft-stage-top {
-  gap: 7px;
-  margin-bottom: 7px;
-}
-
-.sidebar .cm-priority-bar {
-  margin-bottom: 7px;
-  padding: 5px 8px;
-}
-
-.sidebar .cm-progress-bar {
-  margin-bottom: 8px;
-  padding: 5px 7px;
-}
-
-.sidebar .cm-rosters {
+.tab-btn {
+  position: relative;
+  height: 100%;
   gap: 8px;
+  font-weight: 600;
+  padding: 0 3px;
 }
 
-.sidebar .cm-team-panel {
-  padding: 8px 9px;
+.tab-btn:hover, .utility:hover { color: white; }
+.tab-btn.active { color: var(--gold); }
+.tab-btn.active::after {
+  position: absolute;
+  content: "";
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--gold);
 }
 
-.sidebar .cm-row-label {
-  margin: 4px 0 3px;
+#historyCount, .record-header h3 > span {
+  background: #282d37;
+  border-radius: 5px;
+  padding: 2px 6px;
+  color: var(--text-secondary);
+  font: 600 11px var(--font-mono);
 }
 
-.sidebar .cm-slot-empty-step {
-  color: #94a3b8;
+.topbar-controls { gap: 6px; }
+.utility { justify-content: center; width: 32px; height: 34px; }
+.utility .ui-icon { width: 20px; height: 20px; }
+#liveSessionBtn { margin-right: 8px; height: 36px; gap: 9px; }
+#liveSessionBtn .ui-icon { color: var(--mint); width: 19px; height: 19px; }
+
+#seriesActions {
+  position: fixed;
+  inset: 55px max(var(--gutter), calc((100vw - 2020px) / 2)) auto auto;
+  margin: 0;
+  padding: 6px;
+  background: #1c2029;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow-modal);
 }
 
-/* Restore attribute-colored hero hover glows (audit finding #4) */
-.hero-card.is-available.attr-str:hover {
-  border-color: rgba(224, 82, 82, 0.78);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(224, 82, 82, 0.28);
+#seriesActions button {
+  display: block;
+  width: 180px;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 10px 14px;
 }
 
-.hero-card.is-available.attr-agi:hover {
-  border-color: rgba(62, 196, 109, 0.78);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(62, 196, 109, 0.28);
+#seriesActions button:hover { background: var(--bg-card-hover); }
+#deleteSeriesBtn, #clearAllDataBtn { color: var(--red); }
+
+/* Setup and series totals */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.3fr) repeat(2, minmax(142px, 1fr)) auto minmax(300px, 2.5fr);
+  align-items: center;
+  gap: clamp(12px, 1.5vw, 26px);
+  margin: 20px 0;
 }
 
-.hero-card.is-available.attr-int:hover {
-  border-color: rgba(77, 166, 255, 0.78);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(77, 166, 255, 0.28);
+.setting label, .stats > div > span, .overline {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: .11em;
 }
 
-.hero-card.is-available.attr-uni:hover {
-  border-color: rgba(192, 132, 252, 0.78);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 14px rgba(192, 132, 252, 0.28);
+.setting label { margin-bottom: 6px; }
+.series-field { gap: 6px; }
+.setup .control-select, #newSeriesBtn {
+  height: 37px;
+  max-width: none;
+  min-width: 0;
+  width: 100%;
+  background-color: #191c24;
+  border-color: #303540;
+  font-size: 13px;
 }
 
-/* Fix mobile/tablet padding & dead gap (audit finding #1) */
-@media (max-width: 1020px) {
-  .pool-panel {
-    padding: 12px 14px;
+#newSeriesBtn { width: 37px; flex: none; padding: 0; }
+.setup .control-select:hover, #newSeriesBtn:hover { border-color: var(--text-muted); }
+
+.setup .toggle-chip {
+  border: none;
+  background: none;
+  padding: 0;
+  margin-top: 21px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.setup input:checked + .toggle-track { background: var(--gold); }
+.setup input:checked + .toggle-track::after { background: #211c17; }
+.stats {
+  justify-content: space-around;
+  gap: 16px;
+  padding-left: 6%;
+  margin-left: 3%;
+  border-left: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats > div { position: relative; }
+.stats strong { font-size: 22px; font-weight: 700; }
+.availability { flex: 0 1 45%; }
+#statLeft { color: var(--mint); }
+#statBanned { color: var(--red); }
+#statPicked { color: var(--gold); }
+.meter-track {
+  position: absolute;
+  display: flex;
+  height: 4px;
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.meter-track div { transition: width .25s; }
+#meterLeft { background: var(--mint); }
+#meterBanned { background: var(--red); }
+#meterPicked { background: var(--gold); }
+
+/* The pool and match record scroll independently on larger screens. */
+.board-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 450px);
+  gap: 18px;
+}
+
+.board-layout:has(#draftStage:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) clamp(390px, 32vw, 540px);
+}
+
+#statLeftPct { margin-left: 4px; font-size: 10px; }
+#mobileTimer { font-family: var(--font-mono); color: white; }
+.mobile-toggle { display: none; }
+.auction-block { scroll-margin-top: 44px; }
+.pool-panel { padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.hero-pool-container, .sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: #454b57 transparent;
+}
+
+@media (min-width: 981px) and (min-height: 620px) {
+  .app-shell:has(#viewBoard.active) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
   }
 
-  .sidebar {
-    padding: 0 0 8px 0;
-  }
-
-  .app-shell {
-    padding-bottom: 68px;
-  }
+  .app-shell > :not(main) { flex: none; }
+  .main-content:has(#viewBoard.active) { flex: 1; min-height: 350px; }
+  #viewBoard, .board-layout, .pool-panel { height: 100%; min-height: 0; }
+  .hero-pool-container, .sidebar { overflow-y: auto; min-height: 0; }
 }
 
-/* Fix centered circular ? button on mobile (audit finding #3) */
-@media (max-width: 640px) {
-  .guide-fab {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    justify-content: center;
-    right: 12px;
-    bottom: 12px;
+.pool-toolbar, .actions { gap: 16px; padding: 16px 18px; flex-wrap: wrap; }
+.pool-toolbar h2, .sidebar h2 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  margin: 0;
+}
+
+.pool-toolbar h2 { margin-right: auto; }
+.pool-toolbar .search-wrap { flex: 1 1 154px; max-width: 260px; }
+#heroSearch { width: 100%; padding-left: 34px; height: 35px; min-width: 0; }
+.search-wrap .ui-icon { position: absolute; left: 10px; color: var(--text-muted); }
+
+.search-wrap kbd {
+  position: absolute;
+  right: 8px;
+  font: 12px var(--font-mono);
+  padding: 0 5px;
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.search-clear:not([hidden]) + kbd { display: none; }
+
+#attrFilters {
+  gap: 2px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  padding: 3px;
+  border-radius: 6px;
+}
+
+.attr-btn {
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  padding: 6px 10px;
+  color: var(--text-muted);
+  font: 700 11.5px var(--font-sans);
+}
+
+.attr-btn:hover { color: white; }
+.attr-btn.active { background: #343a46; color: white; }
+.show-locked { gap: 7px; color: var(--text-secondary); font-size: 12px; cursor: pointer; }
+.show-locked input { margin: 0; width: 15px; height: 15px; accent-color: var(--gold); }
+
+.actions {
+  padding-block: 12px;
+  background: #1b1f27;
+  border-block: 1px solid var(--border-subtle);
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+#generalBrushWrap { gap: 14px; min-width: 0; }
+.overline { flex: none; }
+#brushBar { gap: 7px; min-width: 0; }
+.brush-btn, #undoBtn, #resetSeriesBtn {
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  height: 35px;
+  border: 1px solid #373d49;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  background: #222731;
+  font-size: 12.5px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.brush-btn > span, .roster h3 span, .priority-picker .seg-btn {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.brush-btn[data-brush="ban"] { --accent: var(--red); }
+.brush-btn[data-brush="radiant"], .roster-radiant { --accent: var(--mint); }
+.brush-btn[data-brush="dire"], .roster-dire { --accent: var(--coral); }
+.brush-btn[data-brush="played"] { --accent: var(--gold); }
+
+.brush-btn .ui-icon { color: var(--accent); }
+.brush-btn:hover, .brush-btn.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, #191c23);
+}
+
+.brush-btn.active { box-shadow: inset 0 0 0 .5px var(--accent); }
+#undoBtn, #resetSeriesBtn { flex: none; background: transparent; }
+#undoBtn:enabled:hover, #resetSeriesBtn:hover { color: white; background: var(--bg-card-hover); }
+
+/* Hero grid */
+.hero-pool-container { padding: 16px 18px 20px; gap: 20px; }
+.attr-section-header, .attr-section-title { display: flex; align-items: center; gap: 9px; }
+.attr-section-header::after { content: ""; height: 1px; background: var(--border-subtle); flex: 1; }
+.attr-section-title {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--attribute);
+}
+
+.attr-section-count { color: var(--text-muted); font: 500 11px var(--font-mono); }
+.attr-section-str { --attribute: #ff8183; --icon: url(https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/icons/hero_strength.png); }
+.attr-section-agi { --attribute: #65d888; --icon: url(https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/icons/hero_agility.png); }
+.attr-section-int { --attribute: #78b9ff; --icon: url(https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/icons/hero_intelligence.png); }
+.attr-section-uni { --attribute: #d0a1ff; --icon: url(https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/icons/hero_universal.png); }
+.attribute-icon { background: var(--icon) center / contain no-repeat; width: 22px; height: 22px; }
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+
+.hero-card { border-radius: 5px; box-shadow: none; }
+.hero-card-media { aspect-ratio: 1.37; }
+.hero-card .hero-badge { font-size: 8px; padding: 1px 3px; }
+.hero-card .hero-name {
+  position: absolute;
+  inset: auto 0 0;
+  border: none;
+  background: linear-gradient(transparent, rgba(4,6,10,.91) 72%);
+  padding: 12px 2px 4px;
+  white-space: normal;
+  line-height: 1.1;
+  text-align: center;
+  font-size: 10.5px;
+  text-shadow: 0 1px 3px black;
+  color: white;
+}
+
+
+
+/* Current game and cumulative records */
+.sidebar { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sidebar > * { flex: none; }
+.sidebar h2, .sidebar h3 { gap: 9px; }
+.sidebar h2 .ui-icon { color: var(--gold); width: 21px; height: 21px; }
+.sidebar h3 { font-size: 14px; margin: 0; }
+.panel-current .record-header { margin-bottom: 0; }
+#seriesStatusText { font-size: 12px; color: var(--text-muted); margin: 1px 0 16px; }
+#editTeamsBtn .ui-icon { width: 16px; height: 16px; }
+#currentGameTray { display: grid; grid-template-columns: 100%; gap: 12px; }
+.roster {
+  padding: 11px 12px 13px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 10%, transparent), color-mix(in srgb, var(--accent) 3%, transparent));
+}
+
+.roster h3 { color: var(--accent); margin-bottom: 10px; }
+.roster small { margin-left: auto; font: 600 11px var(--font-mono); flex: none; }
+.roster .ui-icon { height: 19px; width: 19px; }
+.pick-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+
+.pick-slot, .empty-slot {
+  position: relative;
+  aspect-ratio: 1.15;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(6,8,12,.36);
+}
+
+.empty-slot:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.empty-slot {
+  display: grid;
+  place-content: center;
+  color: color-mix(in srgb, var(--accent) 45%, transparent);
+  font-size: 19px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.pick-slot button { padding: 0; background: none; border: 0; }
+.pick-slot button:focus-visible { outline-offset: -2px; }
+.inspect-pick, .inspect-pick img { width: 100%; height: 100%; object-fit: cover; }
+.inspect-pick span {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  padding: 2px;
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #000b;
+}
+
+.pick-slot [data-action="remove-current"] {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  background: #090b11d9;
+  border-radius: 0 0 0 4px;
+  color: white;
+}
+
+.priority-picker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+#generalLastPickSegmented { max-width: 100%; }
+.finish-actions { margin-top: 16px; gap: 9px; }
+#finishGameBtn {
+  flex: 1;
+  background: var(--gold);
+  color: #201b14;
+  border: 0;
+  font-size: 14px;
+  font-weight: 700;
+  height: 41px;
+  gap: 4px;
+}
+
+#finishGameBtn .ui-icon { margin-left: 5px; }
+#finishGameBtn:hover { background: #f6d5a1; }
+#resetSeriesBtn { height: 41px; width: 41px; padding: 0; }
+.panel-banned h3 svg { color: var(--red); }
+.panel-picked h3 svg { color: var(--gold); }
+.record-list .empty-state { padding: 15px 8px; }
+.record-sub { font: 500 11px var(--font-sans); white-space: normal; text-align: right; }
+
+/* Narrow boards and compact screens */
+@media (max-height: 800px) and (min-width: 981px) {
+  .topbar { min-height: 56px; }
+  .setup { margin: 12px 0; }
+  .pool-toolbar { padding-block: 12px; }
+  .actions { padding-block: 9px; }
+  .hero-card-media { aspect-ratio: 1.52; }
+  .hero-pool-container { padding-block: 10px; gap: 14px; }
+}
+
+@media (max-width: 1150px) {
+  .overline, .wide-only { display: none; }
+  .board-layout { gap: 12px; }
+  .pool-toolbar, .actions { padding-inline: 12px; gap: 10px; }
+  .hero-pool-container { padding-inline: 12px; }
+  .attr-btn { padding-inline: 7px; }
+  .brush-btn { padding-inline: 9px; gap: 5px; }
+  .stats { padding-left: 12px; gap: 12px; margin: 0; }
+  .setup { gap: 10px; }
+  .hero-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+}
+
+@media (max-width: 980px) {
+  .topbar { flex-wrap: wrap; gap: 4px; padding-top: 9px; }
+  .view-tabs { width: 100%; order: 1; height: 45px; justify-content: space-around; }
+  .setup { grid-template-columns: 1.3fr 1fr 1fr auto; margin: 12px 0; }
+  .stats { grid-column: 1 / -1; border: 0; padding: 0; justify-content: space-between; }
+  .stats > div { display: flex; align-items: center; gap: 8px; }
+  .stats strong { font-size: 16px; }
+  .meter-track { position: static; flex: 1; }
+  .mobile-toggle {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    width: 100%;
+    margin-bottom: 8px;
+    color: var(--gold);
+    height: 39px;
+    background: #22242a;
   }
+  .mobile-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+  .board-layout, .board-layout:has(#draftStage:not([hidden])) { grid-template-columns: 100%; }
+  .mobile-toggle[aria-expanded="false"] + .board-layout .sidebar,
+  .mobile-toggle[aria-expanded="true"] + .board-layout .pool-panel { display: none; }
+  .actions { position: sticky; top: 39px; z-index: 9; padding-block: 9px; }
+  .hero-card { scroll-margin-top: 110px; }
+  .pick-slot, .empty-slot { max-height: 78px; width: 100%; }
+  .sidebar .cm-rosters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pool-toolbar { padding-block: 11px; }
+}
+
+@media (max-width: 680px) {
+  .app-shell { --gutter: 10px; }
+  .brand { gap: 6px; font-size: 15px; }
+  .brand svg { width: 26px; }
+  .game-name, .tab-btn .ui-icon, .pick-verb { display: none; }
+  .topbar-controls { gap: 0; }
+  #liveSessionBtn { height: 33px; padding: 0 8px; margin-right: 3px; font-size: 11px; gap: 5px; }
+  .view-tabs { gap: 0; height: 40px; }
+  .tab-btn { font-size: 12px; gap: 5px; }
+  .setup { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .setting label { font-size: 10px; margin-bottom: 3px; }
+  .setup .control-select { padding-left: 8px; padding-right: 22px; font-size: 12px; background-position: right 6px center; }
+  .setup .toggle-chip { margin-top: 16px; justify-content: center; }
+  .stats { gap: 4px; }
+  .stats > div { gap: 5px; font-size: 11px; }
+  .stats > div > span { font-size: 9px; letter-spacing: .04em; }
+  .availability { flex: none; }
+  #statLeftPct { display: none; }
+  .meter-track { position: absolute; bottom: -2px; height: 2px; }
+  .pool-toolbar { gap: 9px; }
+  .pool-toolbar h2 { font-size: 17px; }
+  .pool-toolbar .search-wrap { max-width: 60%; }
+  #attrFilters { margin-right: auto; }
+  .attr-btn { padding: 7px; }
+  .show-locked { font-size: 11px; gap: 5px; }
+  .actions, #brushBar { gap: 5px; }
+  #generalBrushWrap, #brushBar { flex: 1; }
+  .brush-btn { padding-inline: 6px; font-size: 11.5px; gap: 4px; flex: 1 0 auto; }
+  .brush-btn:has(span) { flex: 1 1 auto; }
+  .brush-btn svg { width: 14px; }
+  #undoBtn { padding: 0 8px; }
+  #undoBtn span { display: none; }
+  .pool-toolbar, .actions { padding-inline: 9px; }
+  .hero-pool-container { padding: 10px 9px; gap: 14px; }
+  .hero-grid { gap: 4px; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  .hero-card .hero-name { font-size: 10px; }
+  .cm-step-pip { min-width: 5px; }
+  .sidebar .cm-rosters, .sidebar .auction-bid-grid { grid-template-columns: 1fr; }
+
+  .sidebar .panel { padding: 12px; }
+  .list-card .record-header { flex-wrap: wrap; }
+  .list-card-actions { max-width: 100%; }
+  .list-card-actions input { min-width: 0; }
+}
+
+@media (max-width: 410px) {
+  .brand { font-size: 13px; }
+  #liveSessionBtn .ui-icon { display: none; }
+  .attr-btn { padding-inline: 5px; }
+  .sidebar .panel { padding: 10px; }
+}
+
+@media (max-width: 365px) {
+  .brush-btn .ui-icon { display: none; }
+  .brand { white-space: normal; max-width: 120px; line-height: 1.1; }
+  .attr-btn { font-size: 10px; padding-inline: 4px; }
+  .stats > div > span { font-size: 8px; }
+  .stats strong { font-size: 14px; }
+  .brush-btn { font-size: 10px; padding-inline: 3px; }
+  .show-locked { font-size: 10px; }
 }

@@ -4,6 +4,12 @@ A zero-dependency browser app for tracking **Dota 2 Lobby Knockout / Lockout** s
 
 **Live App (GitHub Pages):** https://ariok12.github.io/dota2-lobby-knockouts/
 
+## Using the draft board
+- Select a series, ruleset, and draft mode above the hero pool. The **+** button creates a series.
+- In General mode, select a click action and then a portrait. You can also select an empty team slot to switch to that team's pick action.
+- On smaller screens, tap the game summary to switch between the pool and draft controls. The timer stays visible while you browse heroes.
+- Open **…** in the top bar to copy the summary, import or export JSON, or manage saved data.
+
 ## Draft Modes
 - **General** — Free click-to-act draft (`Ban`, `Pick Radiant`, `Pick Dire`, `Played`).
 - **Captain's Mode (Patch 7.42)** — Official 24-step sequence (`3-2-2 / 4-1-2` bans, `1-3-1` picks = 14 bans + 10 picks), live turn timer (`15s` P1 bans, `30s` other turns), Swap First Pick, Undo Step, and bright emerald (Radiant) vs. orange (Dire) phase pips.
@@ -22,7 +28,7 @@ A zero-dependency browser app for tracking **Dota 2 Lobby Knockout / Lockout** s
 - Captains can only pick/ban on their own turn (CM / Reverse CM) and only bid for their own team (Auction Mode); spectators get a live read-only view.
 
 ## Features
-- Live **Total / Remaining Left / Banned / Picked** counters and pool progress meter.
-- **Ban & Remaining Lists** tab with one-click copy buttons and **Match History** timeline.
+- Live **Available / Total / Banned / Picked** counters and pool progress meter.
+- **Hero Lists** tab with one-click copy buttons and **Match History** timeline.
 - Multiple named lobby series saved automatically in `localStorage`, plus **Export / Import JSON** backup and **Copy List** Discord/chat summary.
 - Keyboard shortcuts: `/` search, `Ctrl+Z` undo, `Right-click` or `Shift+Click` to inspect/add notes/unlock.
