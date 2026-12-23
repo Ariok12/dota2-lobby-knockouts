@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
@@ -542,6 +542,86 @@
     </div>
   </div>
 
+  <!-- Floating Corner Help Button -->
+  <button type="button" id="guideFabBtn" class="guide-fab" aria-label="How to use this site" title="How to use Dota 2 Lobby Knockouts">
+    <span class="guide-fab-icon" aria-hidden="true">?</span>
+    <span class="guide-fab-label">How to Use</span>
+  </button>
+
+  <!-- How to Use / Instructions Modal (closes only via ×, Got it, or Escape) -->
+  <div id="guideModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card-guide" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="guideModalTitle" class="modal-title">How to Use Dota 2 Lobby Knockouts</h3>
+          <p class="modal-sub">Quick reference for draft modes, lockouts, live sessions, and shortcuts.</p>
+        </div>
+        <button type="button" id="guideModalClose" class="icon-btn" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body guide-body">
+        <section class="guide-section">
+          <h4 class="guide-heading">Quick Start</h4>
+          <ol class="guide-steps">
+            <li>Pick a <strong>Ruleset</strong> (<code>Endless Lobby</code>, <code>Lockout Bo3</code>, or <code>Lockout Bo5</code>).</li>
+            <li>Pick a <strong>Draft Mode</strong> (<code>General</code>, <code>Captain's Mode</code>, <code>Reverse CM</code>, or <code>Auction</code>).</li>
+            <li>Click hero portraits to ban or pick, then hit <strong>Finish Game &amp; Next →</strong> to log the match and advance.</li>
+          </ol>
+        </section>
+
+        <section class="guide-section">
+          <h4 class="guide-heading">Draft Modes</h4>
+          <div class="guide-grid">
+            <div class="guide-item">
+              <div class="guide-item-title">General</div>
+              <p>Free click-to-act using the brush bar (Ban, Pick Radiant, Pick Dire, Played) plus optional <strong>Last Pick</strong> tracking.</p>
+            </div>
+            <div class="guide-item">
+              <div class="guide-item-title">Captain's Mode (7.42)</div>
+              <p>Official 24-step order (<code>15s</code> P1 bans, <code>30s</code> other turns, <code>2:10</code> Reserve Time per team). Set First/Last Pick before Step 1.</p>
+            </div>
+            <div class="guide-item">
+              <div class="guide-item-title">Reverse CM</div>
+              <p>Same 24 turns—bans remove normally, while pick turns draft heroes <strong>for the opposing team</strong>.</p>
+            </div>
+            <div class="guide-item">
+              <div class="guide-item-title">Auction Mode</div>
+              <p>Nominate any hero (or <strong>Random Hero</strong>), bid from team budgets, hit <strong>Sold!</strong>, or refund with <strong>×</strong>.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="guide-section">
+          <h4 class="guide-heading">Knockout Rulesets &amp; Live Sessions</h4>
+          <ul class="guide-list">
+            <li><strong>Endless Lobby:</strong> Heroes stay locked across games until manually unlocked or reset.</li>
+            <li><strong>Lockout Bo3 / Bo5:</strong> Bo3 locks cumulatively; Bo5 releases <strong>Game 1</strong> heroes in Game 4 and <strong>Game 2</strong> heroes in Game 5.</li>
+            <li><strong>Lock Bans toggle:</strong> ON = Lockout (picks + bans locked); OFF = Fearless (picks only).</li>
+            <li><strong>Live Session:</strong> Host generates a <strong>Match ID</strong> and private invite links for Radiant Captain, Dire Captain, Spectator, and a Host-only secret <strong>Co-Admin Link</strong>. Captains and admins can both pause/resume the draft timer.</li>
+          </ul>
+        </section>
+
+        <section class="guide-section">
+          <h4 class="guide-heading">Reset Buttons &amp; Shortcuts</h4>
+          <ul class="guide-list">
+            <li><strong>Reset Draft Steps:</strong> Clears only the current game's CM/RCM draft back to Step 1 (keeps history; undoable).</li>
+            <li><strong>Reset:</strong> Resets the active series back to Game 1 (keeps series name/settings; undoable).</li>
+            <li><strong>Delete / Clear All Data:</strong> Top-bar buttons to remove one series or wipe all saved browser data.</li>
+          </ul>
+          <div class="guide-shortcuts">
+            <span><kbd>/</kbd> Search</span>
+            <span><kbd>Ctrl+Z</kbd> Undo</span>
+            <span><kbd>Right-Click</kbd> / <kbd>Shift+Click</kbd> Notes &amp; Unlock</span>
+            <span><kbd>Esc</kbd> Close window</span>
+          </div>
+        </section>
+
+        <div class="modal-footer-btns">
+          <button type="button" class="btn btn-primary" id="guideModalDone">Got it</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -549,6 +629,6 @@
   <script src="heroes.js"></script>
   <script src="draft-modes.js?v=4"></script>
   <script src="session.js?v=4"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
