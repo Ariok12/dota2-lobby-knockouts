@@ -2419,12 +2419,9 @@
     });
     el.finishGameConfirm.addEventListener('click', confirmFinishGame);
 
-    // Series Modal events
+    // Series Modal events (closes only via ×, Cancel, or Escape — never backdrop click)
     el.seriesModalClose.addEventListener('click', closeSeriesModal);
     el.seriesModalCancel.addEventListener('click', closeSeriesModal);
-    el.seriesModal.addEventListener('click', (e) => {
-      if (e.target === el.seriesModal) closeSeriesModal();
-    });
     el.seriesModalSave.addEventListener('click', saveSeriesModal);
     [el.seriesNameInput, el.teamAInput, el.teamBInput].forEach((input) => {
       input.addEventListener('keydown', (e) => {
