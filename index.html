@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div class="app-shell">
@@ -36,6 +36,7 @@
           <select id="seriesSelect" class="control-select" title="Switch saved lobby series"></select>
           <button id="newSeriesBtn" class="btn btn-ghost" title="Create a new lobby series">+ New</button>
           <button id="deleteSeriesBtn" class="btn btn-danger-ghost" title="Delete the currently selected lobby series">Delete</button>
+          <button id="clearAllDataBtn" class="btn btn-danger-ghost" title="Delete all saved lobby series and wipe local browser storage">Clear All Data</button>
         </div>
         <button id="exportBtn" class="btn btn-ghost" title="Export data as JSON">Export</button>
         <button id="importBtn" class="btn btn-ghost" title="Import JSON backup">Import</button>
@@ -148,6 +149,15 @@
             <span class="brush-dot dot-picked"></span> Played (General)
           </button>
         </div>
+        <div class="priority-picker" id="generalPriorityWrap" title="Select which team has Last Pick for this lobby game">
+          <span class="dock-label">Last Pick:</span>
+          <div class="segmented segmented-sm" id="generalLastPickSegmented" role="radiogroup" aria-label="Last pick team">
+            <button type="button" class="seg-btn active" data-last-pick="none">None</button>
+            <button type="button" class="seg-btn seg-radiant" data-last-pick="radiant" id="generalLastPickRadiant">Radiant</button>
+            <button type="button" class="seg-btn seg-dire" data-last-pick="dire" id="generalLastPickDire">Dire</button>
+          </div>
+          <span class="priority-pair-hint" id="generalPriorityHint" hidden></span>
+        </div>
       </div>
       <div class="dock-left dock-mode-hint" id="specialModeDockHint" hidden>
         <span class="dock-mode-pill" id="specialModePill">Captain's Mode</span>
@@ -160,7 +170,6 @@
           Finish Game <span id="currentGameNumBadge">1</span> &amp; Next →
         </button>
         <button id="resetSeriesBtn" class="btn btn-danger-ghost" title="Reset bans, picks, and history for the current series only">Reset</button>
-        <button id="clearAllDataBtn" class="btn btn-danger-ghost" title="Delete all saved lobby series and wipe local browser storage">Clear All Data</button>
       </div>
     </section>
 
@@ -360,6 +369,14 @@
           </div>
         </div>
         <div class="field-group">
+          <label>Last Pick Team (optional)</label>
+          <div class="segmented" id="finishLastPickSegmented">
+            <button type="button" class="seg-btn active" data-last-pick="none">Not Set</button>
+            <button type="button" class="seg-btn seg-radiant" data-last-pick="radiant" id="finishLastPickRadiant">Radiant</button>
+            <button type="button" class="seg-btn seg-dire" data-last-pick="dire" id="finishLastPickDire">Dire</button>
+          </div>
+        </div>
+        <div class="field-group">
           <label for="finishGameNotes">Match Notes (optional)</label>
           <input type="text" id="finishGameNotes" class="control-input" placeholder="e.g. 52 min comeback, crazy base race…" />
         </div>
@@ -521,8 +538,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="heroes.js"></script>
-  <script src="draft-modes.js"></script>
-  <script src="session.js?v=2"></script>
-  <script src="app.js?v=4"></script>
+  <script src="draft-modes.js?v=3"></script>
+  <script src="session.js?v=3"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
