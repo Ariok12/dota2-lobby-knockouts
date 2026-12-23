@@ -21,6 +21,7 @@
     : [];
 
   const DM = window.DRAFT_MODES || null;
+  const LS = window.LIVE_SESSION || null;
 
   const HERO_MAP = new Map(HEROES.map((h) => [Number(h.id), h]));
 
@@ -266,10 +267,14 @@
   }
 
   function saveState() {
+    if (remoteSeriesOverride) return; // Clients never overwrite local saved series
     try {
       const active = getActiveSeries();
       if (active) active.updatedAt = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      if (LS && LS.isHost()) {
+        LS.notifyStateChanged();
+      }
     } catch (err) {
       console.warn('Failed to save state to localStorage:', err);
       showToast('Warning: could not save to browser storage.', 'error');
@@ -277,6 +282,7 @@
   }
 
   let appState = loadState();
+  let remoteSeriesOverride = null; // In-memory host series while connected as a client
   const undoStacks = new Map(); // seriesId -> snapshot[]
 
   // Ephemeral UI state
@@ -293,6 +299,7 @@
   };
 
   function getActiveSeries() {
+    if (remoteSeriesOverride) return remoteSeriesOverride;
     let found = appState.series.find((s) => s.id === appState.activeSeriesId);
     if (!found && appState.series.length > 0) {
       found = appState.series[0];
@@ -310,6 +317,16 @@
   }
 
   function performUndo() {
+    if (LS && LS.isActive()) {
+      if (!LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Undo');
+        return;
+      }
+      if (LS.isClient()) {
+        LS.sendIntent({ type: 'SERIES_ACTION', action: 'undo' });
+        return;
+      }
+    }
     const active = getActiveSeries();
     if (!active) return;
     const stack = undoStacks.get(active.id);
@@ -730,13 +747,19 @@
 
   function renderHeaderAndControls(series, computed) {
     // Series dropdown
-    const optionsHtml = appState.series
-      .map((s) => {
-        const selected = s.id === series.id ? ' selected' : '';
-        return `<option value="${escapeHtml(s.id)}"${selected}>${escapeHtml(s.name)}</option>`;
-      })
-      .join('');
+    const isRemoteClient = Boolean(remoteSeriesOverride);
+    const optionsHtml = isRemoteClient
+      ? `<option value="${escapeHtml(series.id)}" selected>${escapeHtml(series.name)} (Live)</option>`
+      : appState.series
+          .map((s) => {
+            const selected = s.id === series.id ? ' selected' : '';
+            return `<option value="${escapeHtml(s.id)}"${selected}>${escapeHtml(s.name)}</option>`;
+          })
+          .join('');
     el.seriesSelect.innerHTML = optionsHtml;
+    el.seriesSelect.disabled = isRemoteClient;
+    if (el.newSeriesBtn) el.newSeriesBtn.disabled = isRemoteClient;
+    if (el.importBtn) el.importBtn.disabled = isRemoteClient;
 
     // Mode buttons
     el.modeSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
@@ -772,7 +795,10 @@
 
     // Undo button
     const stack = undoStacks.get(series.id) || [];
-    el.undoBtn.disabled = stack.length === 0;
+    el.undoBtn.disabled =
+      LS && LS.isActive() && LS.isClient()
+        ? !LS.canControlAdmin()
+        : stack.length === 0;
 
     // History tab count
     el.historyCount.textContent = String(series.history.length);
@@ -1233,6 +1259,112 @@
   // Mutations & Actions
   // -------------------------------------------------------------------------
 
+  function handleSessionIntercept(payload) {
+    if (!LS || !LS.isActive()) return false;
+    const series = getActiveSeries();
+    if (!series) return true;
+
+    if (LS.isSpectator()) {
+      showToast('Spectator mode — read-only live view', 'error');
+      return true;
+    }
+
+    if (payload.type === 'cm_pick') {
+      const step = payload.activeStep;
+      if (step && !LS.canActForTeam(step.actingTeam)) {
+        const actorName = step.actingTeam === 'dire' ? series.teamB : series.teamA;
+        showToast(`It's ${actorName}'s turn (${step.action.toUpperCase()})!`, 'error');
+        return true;
+      }
+      if (LS.isClient()) {
+        LS.sendIntent({ type: 'HERO_CLICK', heroId: payload.heroId, shiftKey: false });
+        return true;
+      }
+      return false;
+    }
+
+    if (payload.type === 'auction_preban') {
+      if (!LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Pre-Ban Mode');
+        return true;
+      }
+      if (LS.isClient()) {
+        LS.sendIntent({ type: 'HERO_CLICK', heroId: payload.heroId, shiftKey: false });
+        return true;
+      }
+      return false;
+    }
+
+    if (payload.type === 'auction_nominate') {
+      if (LS.isClient()) {
+        LS.sendIntent({ type: 'AUCTION_NOMINATE', heroId: payload.heroId });
+        return true;
+      }
+      return false;
+    }
+
+    if (payload.type === 'auction_random') {
+      if (LS.isClient()) {
+        LS.sendIntent({ type: 'AUCTION_RANDOM' });
+        return true;
+      }
+      return false;
+    }
+
+    if (payload.type === 'auction_bid') {
+      if (!LS.canActForTeam(payload.team)) {
+        const cap = LS.getCaptainTeam();
+        const myTeamName = cap === 'dire' ? series.teamB : series.teamA;
+        showToast(`You can only bid for ${myTeamName}!`, 'error');
+        return true;
+      }
+      if (LS.isClient()) {
+        LS.sendIntent({ type: 'AUCTION_BID', team: payload.team, amount: payload.amount });
+        return true;
+      }
+      return false;
+    }
+
+    if (payload.type === 'cm_action') {
+      if (!LS.canControlAdmin()) {
+        LS.notifyAdminOnly("Captain's Mode controls");
+        return true;
+      }
+      if (LS.isClient()) {
+        if (payload.action === 'reset') {
+          const ok = window.confirm('Reset all current draft steps (keeps prior match history intact)?');
+          if (!ok) return true;
+        }
+        LS.sendIntent({ type: 'CM_ACTION', action: payload.action });
+        return true;
+      }
+      return false;
+    }
+
+    if (payload.type === 'auction_action') {
+      if (!LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Auction controls');
+        return true;
+      }
+      if (LS.isClient()) {
+        if (payload.action === 'reset') {
+          const ok = window.confirm('Reset current auction bids and sold heroes (keeps prior match history intact)?');
+          if (!ok) return true;
+        }
+        LS.sendIntent({
+          type: 'AUCTION_ACTION',
+          action: payload.action,
+          heroId: payload.heroId,
+          payload: payload.payload,
+        });
+        return true;
+      }
+      return false;
+    }
+
+    return false;
+  }
+
   function getDraftModeContext() {
     return {
       heroMap: HERO_MAP,
@@ -1241,7 +1373,73 @@
       renderAll,
       showToast,
       openHeroModal,
+      sessionIntercept: handleSessionIntercept,
+      onTimerSync: () => {
+        if (LS && LS.isHost()) LS.broadcastTimer();
+      },
     };
+  }
+
+  function canUseGeneralBrush(series, brush, heroId, rejectFn) {
+    if (!LS || !LS.isActive()) return true;
+    const notify = rejectFn || ((msg) => showToast(msg, 'error'));
+    if (LS.isSpectator()) {
+      notify('Spectator mode — read-only live view');
+      return false;
+    }
+    const cap = LS.getCaptainTeam();
+    if (cap) {
+      if (brush !== 'ban' && brush !== cap) {
+        const myTeamName = cap === 'dire' ? series.teamB : series.teamA;
+        notify(`You are ${myTeamName} Captain — pick ${myTeamName} or Ban.`);
+        return false;
+      }
+      const existing = series.currentMarks[heroId];
+      if (existing && existing.status !== 'ban' && existing.status !== cap) {
+        notify("Only Host / Admin can modify the other team's pick.");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function applyGeneralBrushMutation(series, heroId, brush) {
+    const hero = HERO_MAP.get(heroId);
+    if (!hero) return false;
+    pushUndo(series);
+
+    const existing = series.currentMarks[heroId];
+    if (existing && existing.status === brush) {
+      delete series.currentMarks[heroId];
+      saveState();
+      renderAll();
+      showToast(`Removed ${hero.name} from Game ${series.currentGame}`);
+      return true;
+    }
+
+    series.currentMarks[heroId] = {
+      status: brush,
+      note: existing ? existing.note || '' : '',
+      ts: Date.now(),
+      gameNumber: series.currentGame,
+    };
+    if (series.manualUnlocks && series.manualUnlocks[heroId]) {
+      delete series.manualUnlocks[heroId];
+    }
+
+    saveState();
+    renderAll();
+
+    const actionWord =
+      brush === 'ban'
+        ? `Banned ${hero.name}`
+        : brush === 'radiant'
+        ? `${series.teamA} picked ${hero.name}`
+        : brush === 'dire'
+        ? `${series.teamB} picked ${hero.name}`
+        : `Marked ${hero.name} played`;
+    showToast(actionWord);
+    return true;
   }
 
   function applyBrushToHero(heroId) {
@@ -1264,42 +1462,34 @@
       return;
     }
 
-    pushUndo(series);
-
-    const existing = series.currentMarks[heroId];
-    if (existing && existing.status === ui.activeBrush) {
-      delete series.currentMarks[heroId];
-      saveState();
-      renderAll();
-      showToast(`Removed ${hero.name} from Game ${series.currentGame}`);
+    if (!canUseGeneralBrush(series, ui.activeBrush, heroId)) {
       return;
     }
 
-    series.currentMarks[heroId] = {
-      status: ui.activeBrush,
-      note: existing ? existing.note || '' : '',
-      ts: Date.now(),
-      gameNumber: series.currentGame,
-    };
-    if (series.manualUnlocks && series.manualUnlocks[heroId]) {
-      delete series.manualUnlocks[heroId];
+    if (LS && LS.isClient()) {
+      LS.sendIntent({
+        type: 'HERO_CLICK',
+        heroId,
+        shiftKey: false,
+        generalBrush: ui.activeBrush,
+      });
+      return;
     }
 
-    saveState();
-    renderAll();
-
-    const actionWord =
-      ui.activeBrush === 'ban'
-        ? `Banned ${hero.name}`
-        : ui.activeBrush === 'radiant'
-        ? `${series.teamA} picked ${hero.name}`
-        : ui.activeBrush === 'dire'
-        ? `${series.teamB} picked ${hero.name}`
-        : `Marked ${hero.name} played`;
-    showToast(actionWord);
+    applyGeneralBrushMutation(series, heroId, ui.activeBrush);
   }
 
   function unlockHero(heroId) {
+    if (LS && LS.isActive()) {
+      if (!LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Unlocking heroes');
+        return;
+      }
+      if (LS.isClient()) {
+        LS.sendIntent({ type: 'SERIES_ACTION', action: 'unlock_hero', payload: { heroId } });
+        return;
+      }
+    }
     const series = getActiveSeries();
     if (!series) return;
     const hero = HERO_MAP.get(heroId);
@@ -1350,6 +1540,22 @@
       Number.isFinite(parsedGame) && parsedGame >= 1 ? parsedGame : series.currentGame;
     const note = el.heroModalNote.value.trim();
 
+    if (LS && LS.isActive()) {
+      if (!LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Editing hero records');
+        return;
+      }
+      if (LS.isClient()) {
+        LS.sendIntent({
+          type: 'SERIES_ACTION',
+          action: 'modal_action',
+          payload: { heroId, status, targetGame, note },
+        });
+        closeHeroModal();
+        return;
+      }
+    }
+
     pushUndo(series);
 
     if (series.manualUnlocks && series.manualUnlocks[heroId]) {
@@ -1385,6 +1591,10 @@
   }
 
   function deleteHistoryGame(gameNumber) {
+    if (LS && LS.isActive() && !LS.canControlAdmin()) {
+      LS.notifyAdminOnly('Deleting games');
+      return;
+    }
     const series = getActiveSeries();
     if (!series) return;
     const game = series.history.find((g) => g.gameNumber === gameNumber);
@@ -1394,6 +1604,11 @@
       `Delete Game ${gameNumber} from "${series.name}" history? This can be undone with Undo.`
     );
     if (!confirmed) return;
+
+    if (LS && LS.isClient()) {
+      LS.sendIntent({ type: 'SERIES_ACTION', action: 'delete_game', payload: { gameNumber } });
+      return;
+    }
 
     pushUndo(series);
     series.history = series.history.filter((g) => g.gameNumber !== gameNumber);
@@ -1515,6 +1730,24 @@
   }
 
   function confirmFinishGame() {
+    if (LS && LS.isActive()) {
+      if (!LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Finishing a game');
+        return;
+      }
+      if (LS.isClient()) {
+        LS.sendIntent({
+          type: 'SERIES_ACTION',
+          action: 'finish_game',
+          payload: {
+            winner: ui.finishWinner,
+            notes: el.finishGameNotes.value.trim(),
+          },
+        });
+        closeFinishGameModal();
+        return;
+      }
+    }
     const series = getActiveSeries();
     if (!series) return;
 
@@ -1624,6 +1857,21 @@
       renderAll();
       showToast(`Created series "${newSeries.name}"`, 'success');
     } else {
+      if (LS && LS.isActive()) {
+        if (!LS.canControlAdmin()) {
+          LS.notifyAdminOnly('Renaming teams');
+          return;
+        }
+        if (LS.isClient()) {
+          LS.sendIntent({
+            type: 'SERIES_ACTION',
+            action: 'rename_teams',
+            payload: { name, teamA, teamB },
+          });
+          closeSeriesModal();
+          return;
+        }
+      }
       const series = getActiveSeries();
       if (!series) return;
       pushUndo(series);
@@ -1861,6 +2109,16 @@
       const mode = btn.dataset.mode;
       const series = getActiveSeries();
       if (!series || series.mode === mode) return;
+      if (LS && LS.isActive()) {
+        if (!LS.canControlAdmin()) {
+          LS.notifyAdminOnly('Switching ruleset');
+          return;
+        }
+        if (LS.isClient()) {
+          LS.sendIntent({ type: 'SERIES_ACTION', action: 'set_mode', payload: { mode } });
+          return;
+        }
+      }
       pushUndo(series);
       series.mode = mode;
       saveState();
@@ -1876,6 +2134,16 @@
         const draftMode = DM ? DM.normalizeDraftMode(btn.dataset.draftMode) : 'general';
         const series = getActiveSeries();
         if (!series || series.draftMode === draftMode) return;
+        if (LS && LS.isActive()) {
+          if (!LS.canControlAdmin()) {
+            LS.notifyAdminOnly('Switching draft mode');
+            return;
+          }
+          if (LS.isClient()) {
+            LS.sendIntent({ type: 'SERIES_ACTION', action: 'set_draft_mode', payload: { draftMode } });
+            return;
+          }
+        }
         pushUndo(series);
         if (DM) DM.stopTimer();
         series.draftMode = draftMode;
@@ -1913,6 +2181,19 @@
     el.lockBansToggle.addEventListener('change', () => {
       const series = getActiveSeries();
       if (!series) return;
+      if (LS && LS.isActive()) {
+        if (!LS.canControlAdmin()) {
+          el.lockBansToggle.checked = !!series.lockBans;
+          LS.notifyAdminOnly('Toggling Lock Bans');
+          return;
+        }
+        if (LS.isClient()) {
+          const lockBans = el.lockBansToggle.checked;
+          el.lockBansToggle.checked = !!series.lockBans;
+          LS.sendIntent({ type: 'SERIES_ACTION', action: 'set_lock_bans', payload: { lockBans } });
+          return;
+        }
+      }
       pushUndo(series);
       series.lockBans = el.lockBansToggle.checked;
       saveState();
@@ -1936,14 +2217,28 @@
 
     // Undo / Finish Game / Reset
     el.undoBtn.addEventListener('click', performUndo);
-    el.finishGameBtn.addEventListener('click', openFinishGameModal);
+    el.finishGameBtn.addEventListener('click', () => {
+      if (LS && LS.isActive() && !LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Finishing a game');
+        return;
+      }
+      openFinishGameModal();
+    });
     el.resetSeriesBtn.addEventListener('click', () => {
+      if (LS && LS.isActive() && !LS.canControlAdmin()) {
+        LS.notifyAdminOnly('Resetting series');
+        return;
+      }
       const series = getActiveSeries();
       if (!series) return;
       const ok = window.confirm(
         `Reset ALL bans, picks, and match history for "${series.name}"? (You can still press Undo right after.)`
       );
       if (!ok) return;
+      if (LS && LS.isClient()) {
+        LS.sendIntent({ type: 'SERIES_ACTION', action: 'reset' });
+        return;
+      }
       pushUndo(series);
       series.currentMarks = {};
       series.history = [];
@@ -2032,6 +2327,20 @@
       const removeBtn = e.target.closest('[data-action="remove-current"]');
       if (removeBtn) {
         e.stopPropagation();
+        if (LS && LS.isActive()) {
+          if (!LS.canControlAdmin()) {
+            LS.notifyAdminOnly('Removing draft picks');
+            return;
+          }
+          if (LS.isClient()) {
+            LS.sendIntent({
+              type: 'SERIES_ACTION',
+              action: 'remove_current',
+              payload: { heroId: Number(removeBtn.dataset.heroId) },
+            });
+            return;
+          }
+        }
         const heroId = Number(removeBtn.dataset.heroId);
         const series = getActiveSeries();
         const hero = HERO_MAP.get(heroId);
@@ -2172,9 +2481,319 @@
   }
 
   // -------------------------------------------------------------------------
+  // Live Match Session Integration (Host-Authoritative Callbacks)
+  // -------------------------------------------------------------------------
+
+  function initLiveSession() {
+    if (!LS) return;
+
+    const plainCtx = () => ({
+      heroMap: HERO_MAP,
+      pushUndo,
+      saveState,
+      renderAll,
+      showToast,
+      openHeroModal,
+      onTimerSync: () => {
+        if (LS.isHost()) LS.broadcastTimer();
+      },
+    });
+
+    LS.init({
+      getActiveSeries,
+      showToast,
+      copyText,
+      getTimerSnap: () => (DM ? DM.getTimerSnapshot() : null),
+      onRemoteTimer: (snap) => {
+        if (DM && snap) DM.applyRemoteTimerSnapshot(snap);
+      },
+      onRemoteState: (rawSeries, timerSnap) => {
+        const normalized = normalizeSeries(rawSeries);
+        if (!normalized) return;
+        remoteSeriesOverride = normalized;
+        renderAll();
+        if (DM && timerSnap) DM.applyRemoteTimerSnapshot(timerSnap);
+      },
+      onSessionChange: () => {
+        if (!LS.isClient()) {
+          remoteSeriesOverride = null;
+        }
+        if (!LS.isActive() && DM) {
+          DM.stopTimer();
+        }
+        renderAll();
+      },
+      applyRemoteHeroClick: ({ heroId, role, generalBrush, reject }) => {
+        const series = getActiveSeries();
+        if (!series) return false;
+        const hero = HERO_MAP.get(Number(heroId));
+        if (!hero) return false;
+        const computed = computeHeroStates(series);
+        const st = computed.heroStates.get(hero.id);
+        if (!st) return false;
+
+        const mode = series.draftMode || 'general';
+        if (mode === 'captains' || mode === 'reverse_captains') {
+          if (!DM) return false;
+          if (st.status !== 'available') return false;
+          const activeStep = DM.getActiveCMStep(series);
+          if (!activeStep) {
+            reject('All 24 draft steps are complete!');
+            return false;
+          }
+          if (!LS.roleCanActForTeam(role, activeStep.actingTeam)) {
+            const actorName = activeStep.actingTeam === 'dire' ? series.teamB : series.teamA;
+            reject(`It's ${actorName}'s turn (${activeStep.action.toUpperCase()})!`);
+            return false;
+          }
+          return DM.handlePoolHeroClick(hero.id, series, computed, plainCtx());
+        }
+
+        if (mode === 'auction') {
+          if (!DM) return false;
+          if (st.status !== 'available') return false;
+          if (series.auction && series.auction.preBanMode) {
+            if (!LS.roleCanControlAdmin(role)) {
+              reject('Only Host / Admin can pre-ban heroes.');
+              return false;
+            }
+            return DM.handlePoolHeroClick(hero.id, series, computed, plainCtx());
+          }
+          return DM.nominateHero(series, hero.id, plainCtx());
+        }
+
+        // General mode
+        if (st.source === 'history') return false;
+        const brush = ['ban', 'radiant', 'dire', 'played'].includes(generalBrush) ? generalBrush : 'ban';
+        const cap = LS.roleCaptainTeam(role);
+        if (cap) {
+          if (brush !== 'ban' && brush !== cap) {
+            const myTeamName = cap === 'dire' ? series.teamB : series.teamA;
+            reject(`As ${myTeamName} Captain, you can only pick ${myTeamName} or Ban.`);
+            return false;
+          }
+          const existing = series.currentMarks[hero.id];
+          if (existing && existing.status !== 'ban' && existing.status !== cap) {
+            reject("Only Host / Admin can modify the other team's pick.");
+            return false;
+          }
+        }
+        return applyGeneralBrushMutation(series, hero.id, brush);
+      },
+      applyRemoteAuctionNominate: ({ heroId, reject }) => {
+        const series = getActiveSeries();
+        if (!series || !DM || series.draftMode !== 'auction') return false;
+        const computed = computeHeroStates(series);
+        const st = computed.heroStates.get(Number(heroId));
+        if (!st || st.status !== 'available') {
+          reject('That hero is no longer available.');
+          return false;
+        }
+        return DM.nominateHero(series, Number(heroId), plainCtx());
+      },
+      applyRemoteAuctionRandom: () => {
+        const series = getActiveSeries();
+        if (!series || !DM || series.draftMode !== 'auction') return false;
+        return DM.nominateRandomHero(series, computeHeroStates(series), plainCtx());
+      },
+      applyRemoteAuctionBid: ({ team, amount }) => {
+        const series = getActiveSeries();
+        if (!series || !DM || series.draftMode !== 'auction') return false;
+        DM.placeBid(series, team, amount, plainCtx());
+        return true;
+      },
+      applyRemoteAuctionAction: ({ action, heroId, payload }) => {
+        const series = getActiveSeries();
+        if (!series || !DM) return false;
+        return DM.runAuctionAction(action, heroId, payload, series, plainCtx(), { skipConfirm: true });
+      },
+      applyRemoteCMAction: ({ action }) => {
+        const series = getActiveSeries();
+        if (!series || !DM) return false;
+        return DM.runCMAction(action, series, plainCtx(), { skipConfirm: true });
+      },
+      applyRemoteSeriesAction: ({ action, payload }) => {
+        const series = getActiveSeries();
+        if (!series) return false;
+        const p = payload || {};
+        if (action === 'set_mode' && ['endless', 'bo3', 'bo5'].includes(p.mode)) {
+          if (series.mode === p.mode) return false;
+          pushUndo(series);
+          series.mode = p.mode;
+          saveState();
+          renderAll();
+          showToast(`Ruleset switched to ${getModeDisplayName(p.mode, series.lockBans)}`);
+          return true;
+        }
+        if (action === 'set_draft_mode' && DM) {
+          const draftMode = DM.normalizeDraftMode(p.draftMode);
+          if (series.draftMode === draftMode) return false;
+          pushUndo(series);
+          DM.stopTimer();
+          series.draftMode = draftMode;
+          saveState();
+          renderAll();
+          showToast(`Draft mode switched to ${DM.MODE_META[draftMode]?.label || draftMode}`);
+          return true;
+        }
+        if (action === 'set_lock_bans') {
+          pushUndo(series);
+          series.lockBans = Boolean(p.lockBans);
+          saveState();
+          renderAll();
+          return true;
+        }
+        if (action === 'undo') {
+          const stack = undoStacks.get(series.id);
+          if (!stack || stack.length === 0) return false;
+          const prev = stack.pop();
+          const idx = appState.series.findIndex((s) => s.id === series.id);
+          if (idx === -1) return false;
+          if (DM) DM.stopTimer();
+          appState.series[idx] = prev;
+          saveState();
+          renderAll();
+          showToast('Undid last action');
+          return true;
+        }
+        if (action === 'finish_game') {
+          pushUndo(series);
+          const bans = [];
+          const radiant = [];
+          const dire = [];
+          const played = [];
+          for (const [rawId, mark] of Object.entries(series.currentMarks)) {
+            const hId = Number(rawId);
+            if (!HERO_MAP.has(hId)) continue;
+            const entry = { heroId: hId, note: mark.note || '' };
+            if (mark.status === 'ban') bans.push(entry);
+            else if (mark.status === 'radiant') radiant.push(entry);
+            else if (mark.status === 'dire') dire.push(entry);
+            else played.push(entry);
+          }
+          const gameNumber = series.currentGame;
+          const winner = ['radiant', 'dire', 'none'].includes(p.winner) ? p.winner : 'radiant';
+          const record = {
+            gameNumber,
+            finishedAt: new Date().toISOString(),
+            winner,
+            notes: typeof p.notes === 'string' ? p.notes.trim() : '',
+            bans,
+            radiant,
+            dire,
+            played,
+          };
+          const existingIdx = series.history.findIndex((g) => g.gameNumber === gameNumber);
+          if (existingIdx !== -1) series.history[existingIdx] = record;
+          else series.history.push(record);
+          series.history.sort((a, b) => a.gameNumber - b.gameNumber);
+          const maxHistoryGame = series.history.reduce((m, g) => Math.max(m, g.gameNumber), 0);
+          series.currentGame = maxHistoryGame + 1;
+          series.currentMarks = {};
+          if (DM) DM.resetForNextGame(series);
+          saveState();
+          renderAll();
+          showToast(`Saved Game ${gameNumber} — now drafting Game ${series.currentGame}`, 'success');
+          return true;
+        }
+        if (action === 'reset') {
+          pushUndo(series);
+          series.currentMarks = {};
+          series.history = [];
+          series.manualUnlocks = {};
+          series.currentGame = 1;
+          if (DM) DM.resetForSeriesReset(series);
+          saveState();
+          renderAll();
+          showToast(`Reset "${series.name}" to Game 1`);
+          return true;
+        }
+        if (action === 'rename_teams') {
+          pushUndo(series);
+          if (typeof p.name === 'string' && p.name.trim()) series.name = p.name.trim();
+          series.teamA = (typeof p.teamA === 'string' && p.teamA.trim()) || 'Radiant';
+          series.teamB = (typeof p.teamB === 'string' && p.teamB.trim()) || 'Dire';
+          saveState();
+          renderAll();
+          showToast('Updated series & team names', 'success');
+          return true;
+        }
+        if (action === 'unlock_hero') {
+          const heroId = Number(p.heroId);
+          const computed = computeHeroStates(series);
+          const st = computed.heroStates.get(heroId);
+          if (!st || (st.status === 'available' && !series.currentMarks[heroId])) return false;
+          pushUndo(series);
+          delete series.currentMarks[heroId];
+          if (DM) DM.onHeroUnlocked(series, heroId);
+          if (st.source === 'history') {
+            if (!series.manualUnlocks) series.manualUnlocks = {};
+            series.manualUnlocks[heroId] = true;
+          }
+          saveState();
+          renderAll();
+          return true;
+        }
+        if (action === 'remove_current') {
+          const heroId = Number(p.heroId);
+          if (!series.currentMarks[heroId]) return false;
+          pushUndo(series);
+          delete series.currentMarks[heroId];
+          if (DM) DM.onHeroUnlocked(series, heroId);
+          saveState();
+          renderAll();
+          return true;
+        }
+        if (action === 'modal_action') {
+          const heroId = Number(p.heroId);
+          const status = ['ban', 'radiant', 'dire', 'played'].includes(p.status) ? p.status : 'ban';
+          if (!HERO_MAP.has(heroId)) return false;
+          const targetGame =
+            Number.isFinite(Number(p.targetGame)) && Number(p.targetGame) >= 1
+              ? Math.floor(Number(p.targetGame))
+              : series.currentGame;
+          const note = typeof p.note === 'string' ? p.note.trim() : '';
+          pushUndo(series);
+          if (series.manualUnlocks && series.manualUnlocks[heroId]) delete series.manualUnlocks[heroId];
+          const matchGame =
+            targetGame !== series.currentGame
+              ? series.history.find((g) => g.gameNumber === targetGame)
+              : null;
+          if (matchGame) {
+            delete series.currentMarks[heroId];
+            if (DM) DM.onHeroUnlocked(series, heroId);
+            removeHeroFromHistoryGame(matchGame, heroId);
+            const bucket = status === 'ban' ? 'bans' : status;
+            matchGame[bucket].push({ heroId, note });
+          } else {
+            series.currentMarks[heroId] = { status, note, ts: Date.now(), gameNumber: targetGame };
+          }
+          saveState();
+          renderAll();
+          return true;
+        }
+        if (action === 'delete_game') {
+          const gameNumber = Number(p.gameNumber);
+          if (!series.history.some((g) => g.gameNumber === gameNumber)) return false;
+          pushUndo(series);
+          series.history = series.history.filter((g) => g.gameNumber !== gameNumber);
+          const maxGame = series.history.reduce((m, g) => Math.max(m, g.gameNumber), 0);
+          series.currentGame = Math.max(1, maxGame + 1);
+          saveState();
+          renderAll();
+          showToast(`Deleted Game ${gameNumber}`);
+          return true;
+        }
+        return false;
+      },
+    });
+  }
+
+  // -------------------------------------------------------------------------
   // Init
   // -------------------------------------------------------------------------
 
   bindEvents();
   renderAll();
+  initLiveSession();
 })();
