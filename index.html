@@ -35,6 +35,7 @@
           <label for="seriesSelect" class="sr-only">Active series</label>
           <select id="seriesSelect" class="control-select" title="Switch saved lobby series"></select>
           <button id="newSeriesBtn" class="btn btn-ghost" title="Create a new lobby series">+ New</button>
+          <button id="deleteSeriesBtn" class="btn btn-danger-ghost" title="Delete the currently selected lobby series">Delete</button>
         </div>
         <button id="exportBtn" class="btn btn-ghost" title="Export data as JSON">Export</button>
         <button id="importBtn" class="btn btn-ghost" title="Import JSON backup">Import</button>
@@ -158,7 +159,8 @@
         <button id="finishGameBtn" class="btn btn-primary" title="Save current game picks & bans into History and advance Game #">
           Finish Game <span id="currentGameNumBadge">1</span> &amp; Next →
         </button>
-        <button id="resetSeriesBtn" class="btn btn-danger-ghost" title="Clear all bans, picks, and history for this series">Reset</button>
+        <button id="resetSeriesBtn" class="btn btn-danger-ghost" title="Reset bans, picks, and history for the current series only">Reset</button>
+        <button id="clearAllDataBtn" class="btn btn-danger-ghost" title="Delete all saved lobby series and wipe local browser storage">Clear All Data</button>
       </div>
     </section>
 
@@ -521,6 +523,6 @@
   <script src="heroes.js"></script>
   <script src="draft-modes.js"></script>
   <script src="session.js?v=2"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
