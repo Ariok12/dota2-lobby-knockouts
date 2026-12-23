@@ -1392,7 +1392,8 @@
     }
 
     if (payload.type === 'cm_action') {
-      if (!LS.canControlAdmin()) {
+      const allowCaptains = payload.action === 'timer_toggle';
+      if (!allowCaptains && !LS.canControlAdmin()) {
         LS.notifyAdminOnly("Captain's Mode controls");
         return true;
       }
@@ -1408,7 +1409,8 @@
     }
 
     if (payload.type === 'auction_action') {
-      if (!LS.canControlAdmin()) {
+      const allowCaptains = payload.action === 'timer_toggle';
+      if (!allowCaptains && !LS.canControlAdmin()) {
         LS.notifyAdminOnly('Auction controls');
         return true;
       }
@@ -2809,15 +2811,15 @@
         DM.placeBid(series, team, amount, plainCtx());
         return true;
       },
-      applyRemoteAuctionAction: ({ action, heroId, payload }) => {
+      applyRemoteAuctionAction: ({ action, heroId, payload, role }) => {
         const series = getActiveSeries();
         if (!series || !DM) return false;
-        return DM.runAuctionAction(action, heroId, payload, series, plainCtx(), { skipConfirm: true });
+        return DM.runAuctionAction(action, heroId, payload, series, plainCtx(), { skipConfirm: true, byRole: role });
       },
-      applyRemoteCMAction: ({ action, payload }) => {
+      applyRemoteCMAction: ({ action, payload, role }) => {
         const series = getActiveSeries();
         if (!series || !DM) return false;
-        return DM.runCMAction(action, series, plainCtx(), { skipConfirm: true, payload });
+        return DM.runCMAction(action, series, plainCtx(), { skipConfirm: true, payload, byRole: role });
       },
       applyRemoteSeriesAction: ({ action, payload }) => {
         const series = getActiveSeries();
