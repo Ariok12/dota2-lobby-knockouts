@@ -5728,3 +5728,251 @@ button.cm-slot:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Dota 2 In-Game Split Draft Layout
+   Left: 2×2 Attribute Hero Portrait Grid | Right: Teams, Phases & Records
+   ========================================================================== */
+
+.board-layout {
+  grid-template-columns: minmax(0, 1.38fr) minmax(420px, 0.92fr);
+  gap: 14px;
+  align-items: start;
+}
+
+/* 2×2 In-Game Attribute Grid (STR | AGI / INT | UNI) */
+.hero-pool-container {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.hero-pool-container:has(.attr-section:only-child),
+.hero-pool-container:has(.empty-state) {
+  grid-template-columns: 1fr;
+}
+
+.hero-pool-container .attr-section {
+  padding: 9px 10px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 14, 20, 0.42);
+  gap: 8px;
+}
+
+.hero-pool-container .attr-section-str {
+  border-top: 2px solid rgba(224, 82, 82, 0.65);
+}
+
+.hero-pool-container .attr-section-agi {
+  border-top: 2px solid rgba(62, 196, 109, 0.65);
+}
+
+.hero-pool-container .attr-section-int {
+  border-top: 2px solid rgba(77, 166, 255, 0.65);
+}
+
+.hero-pool-container .attr-section-uni {
+  border-top: 2px solid rgba(192, 132, 252, 0.65);
+}
+
+.hero-grid {
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 5px;
+}
+
+.hero-pool-container:has(.attr-section:only-child) .hero-grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.hero-card .hero-name {
+  font-size: 9.2px;
+  padding: 2px 3px;
+}
+
+.hero-card .hero-badge {
+  font-size: 7.5px;
+  padding: 1px 3px;
+}
+
+/* Right Side: Sticky Teams, Phases & Records Panel */
+.sidebar {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100vh - 92px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.sidebar .draft-stage {
+  margin-bottom: 0;
+}
+
+.sidebar .draft-stage-card {
+  padding: 12px;
+}
+
+.sidebar .draft-stage-top {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+
+.sidebar .cm-status-cluster {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sidebar .turn-banner {
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.sidebar .stage-controls {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sidebar .cm-priority-bar {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 9px;
+}
+
+.sidebar .cm-rosters {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.sidebar .cm-team-panel {
+  padding: 9px 10px;
+}
+
+.sidebar .cm-team-header {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sidebar .cm-picks-row {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sidebar .cm-bans-row {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* Auction Mode compact fit inside the right panel */
+.sidebar .auction-layout {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.sidebar .auction-block {
+  order: -1;
+}
+
+.sidebar .auction-bid-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sidebar .auction-spotlight {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.sidebar .auction-hero-frame {
+  max-width: 150px;
+  flex-shrink: 0;
+}
+
+/* When CM / RCM / Auction stage is active, tuck the redundant Banned/Picked
+   text lists neatly below the live team stage */
+.sidebar .record-list {
+  max-height: 220px;
+}
+
+/* Responsive: Stack gracefully on narrower screens */
+@media (max-width: 1220px) {
+  .board-layout {
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+
+  .hero-pool-container {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-grid {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
+}
+
+@media (max-width: 1020px) {
+  .board-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+    order: -1;
+  }
+
+  .sidebar .cm-rosters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-pool-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .hero-pool-container,
+  .sidebar .cm-rosters,
+  .sidebar .auction-bid-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar .auction-spotlight {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Ensure bottom-right ? How to Use pill never overlaps Dire team panel or footer */
+.app-shell {
+  padding-bottom: 64px;
+}
+
+.sidebar {
+  padding-bottom: 54px;
+}
+
+.guide-fab {
+  right: 14px;
+  bottom: 12px;
+  height: 32px;
+  padding: 0 11px 0 7px;
+  font-size: 11.5px;
+}
+
+.guide-fab-icon {
+  width: 19px;
+  height: 19px;
+  font-size: 11px;
+}
