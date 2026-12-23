@@ -7,44 +7,57 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-board" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v6l4 2"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><path d="M9 9a4.3 4.3 0 0 0 0 6m6 0a4.3 4.3 0 0 0 0-6M5.5 5.5a9 9 0 0 0 0 13m13 0a9 9 0 0 0 0-13M11.6 12h.8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3h.01"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 12h.5M12 12h.5M20 12h.5" stroke-width="3.5"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M5.5 5.5l13 13"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M8 12l3 3 5-6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 4l-6 6 6 6M3 10h11q7 0 7 7v2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M17.5 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5"/></symbol>
+    <symbol id="i-radiant" viewBox="0 0 24 24"><path d="M12 1 17 12 12 10 7 12zM2 8l8 7 1 7-6-6zM22 8l-8 7-1 7 6-6z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-dire" viewBox="0 0 24 24"><path d="M1 2l9 7 2-5 2 5 9-7-5 13-3-3-3 10-3-10-3 3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24"><path d="M3 3l5 1 12 13-3 3L4 8zM14 20l6-6M18 18l4 4M14.5 7.5 17 4l4-1-1 5-3 3M8 14l-5 5 2 2 5-5M4 14l6 6"/></symbol>
+  </svg>
   <div class="app-shell">
-    <!-- Top Bar -->
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
-            <rect x="3" y="3" width="26" height="26" rx="4" stroke="currentColor" stroke-width="2.2"/>
-            <path d="M9 8L23 24M9 22L14 17M18 15L23 10" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">Dota 2 Lobby Knockout</h1>
-          <p class="brand-subtitle">Hero Lockout &amp; Draft Record Tracker</p>
-        </div>
-      </div>
-
+      <h1 class="brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="#dc4b38" fill-rule="evenodd" d="M1 2 34 1 35 34 2 35Z M5 5 30 26 31 31 7 12Z M21 14 29 7 28 16Z M7 22 15 27 7 30Z"/>
+        </svg>
+        <span><span class="game-name">Dota 2 </span>Lobby Knockouts</span>
+      </h1>
+      <nav class="view-tabs" aria-label="App views">
+        <button class="tab-btn active" data-view="board"><svg class="ui-icon" aria-hidden="true"><use href="#i-board"/></svg>Draft Board</button>
+        <button class="tab-btn" data-view="lists"><svg class="ui-icon" aria-hidden="true"><use href="#i-list"/></svg>Hero Lists</button>
+        <button class="tab-btn" data-view="history"><svg class="ui-icon" aria-hidden="true"><use href="#i-history"/></svg><span><span class="wide-only">Match </span>History</span> <span id="historyCount">0</span></button>
+      </nav>
       <div class="topbar-controls">
-        <button id="liveSessionBtn" class="btn btn-session" title="Host or join a live Match ID session so two teams can draft together from separate voice channels">
-          <span class="session-btn-dot" id="sessionBtnDot"></span>
-          <span id="liveSessionBtnLabel">Live Session</span>
+        <button id="liveSessionBtn" class="btn btn-session" title="Host or join a live session">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-radio"/></svg><span id="liveSessionBtnLabel">Live Session</span><span class="session-btn-dot" id="sessionBtnDot" hidden></span>
         </button>
-        <div class="series-picker">
-          <label for="seriesSelect" class="sr-only">Active series</label>
-          <select id="seriesSelect" class="control-select" title="Switch saved lobby series"></select>
-          <button id="newSeriesBtn" class="btn btn-ghost" title="Create a new lobby series">+ New</button>
-          <button id="deleteSeriesBtn" class="btn btn-danger-ghost" title="Delete the currently selected lobby series">Delete</button>
-          <button id="clearAllDataBtn" class="btn btn-danger-ghost" title="Delete all saved lobby series and wipe local browser storage">Clear All Data</button>
+        <button id="guideFabBtn" class="utility" aria-label="How to use" title="How to use"><svg class="ui-icon" aria-hidden="true"><use href="#i-help"/></svg></button>
+        <button class="utility" popovertarget="seriesActions" aria-label="More series actions" title="Series actions"><svg class="ui-icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+        <div id="seriesActions" popover>
+          <button id="copySummaryBtn">Copy List</button>
+          <button id="exportBtn">Export JSON</button>
+          <button id="importBtn">Import JSON</button>
+          <button id="deleteSeriesBtn">Delete Series</button>
+          <button id="clearAllDataBtn">Clear All Data</button>
         </div>
-        <button id="exportBtn" class="btn btn-ghost" title="Export data as JSON">Export</button>
-        <button id="importBtn" class="btn btn-ghost" title="Import JSON backup">Import</button>
         <input id="importFileInput" type="file" accept="application/json" hidden />
-        <button id="copySummaryBtn" class="btn btn-ghost" title="Copy Discord/chat summary">Copy List</button>
       </div>
     </header>
-
     <!-- Live Match Session Status Bar (shown only when connected) -->
     <div id="sessionBanner" class="session-banner" hidden aria-live="polite">
       <div class="session-banner-left">
@@ -62,206 +75,128 @@
       </div>
     </div>
 
-    <!-- Mode & Stats Banner -->
-    <section class="command-bar">
-      <div class="mode-stack">
-        <div class="mode-group">
-          <div class="mode-label">Ruleset</div>
-          <div class="segmented" id="modeSegmented" role="tablist" aria-label="Knockout ruleset">
-            <button class="seg-btn active" data-mode="endless" role="tab">Endless Lobby</button>
-            <button class="seg-btn" data-mode="bo3" role="tab">Lockout Bo3</button>
-            <button class="seg-btn" data-mode="bo5" role="tab">Lockout Bo5</button>
-          </div>
-          <label class="toggle-chip" title="When ON (Lockout style), both picks AND bans are locked out. When OFF (Fearless style), only picked/played heroes are locked out.">
-            <input type="checkbox" id="lockBansToggle" checked />
-            <span class="toggle-track"></span>
-            <span class="toggle-text">Lock Bans</span>
-          </label>
-        </div>
 
-        <div class="mode-group">
-          <div class="mode-label">Draft Mode</div>
-          <div class="segmented" id="draftModeSegmented" role="tablist" aria-label="Draft mode">
-            <button class="seg-btn active" data-draft-mode="general" role="tab">General</button>
-            <button class="seg-btn" data-draft-mode="captains" role="tab">Captain's Mode</button>
-            <button class="seg-btn" data-draft-mode="reverse_captains" role="tab">Reverse CM</button>
-            <button class="seg-btn" data-draft-mode="auction" role="tab">Auction</button>
-          </div>
+    <section class="setup" aria-label="Lobby settings and hero counts">
+      <div class="setting">
+        <label for="seriesSelect">Series</label>
+        <div class="series-field">
+          <select id="seriesSelect" class="control-select"></select>
+          <button id="newSeriesBtn" class="btn" aria-label="New series" title="New series"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
         </div>
       </div>
-
-      <div class="kpi-strip">
-        <div class="kpi-card kpi-total">
-          <span class="kpi-label">Total</span>
-          <span class="kpi-value" id="statTotal">128</span>
+      <div class="setting">
+        <label for="ruleset">Ruleset</label>
+        <select id="ruleset" class="control-select">
+          <option value="endless">Endless Lobby</option>
+          <option value="bo3">Lockout Bo3</option>
+          <option value="bo5">Lockout Bo5</option>
+        </select>
+      </div>
+      <div class="setting">
+        <label for="draftMode">Draft mode</label>
+        <select id="draftMode" class="control-select">
+          <option value="general">General</option>
+          <option value="captains">Captain's Mode</option>
+          <option value="reverse_captains">Reverse CM</option>
+          <option value="auction">Auction</option>
+        </select>
+      </div>
+      <label class="toggle-chip" title="Lock bans across games. Turn off for Fearless rules.">
+        <input type="checkbox" id="lockBansToggle" checked />
+        <span class="toggle-track"></span> Lock bans
+      </label>
+      <div class="stats">
+        <div class="availability">
+          <span>Available</span>
+          <div><strong id="statLeft"></strong> / <span id="statTotal"></span> <small id="statLeftPct"></small></div>
+          <div class="meter-track">
+            <div id="meterLeft"></div><div id="meterPicked"></div><div id="meterBanned"></div>
+          </div>
         </div>
-        <div class="kpi-card kpi-left">
-          <span class="kpi-label">Remaining Left</span>
-          <span class="kpi-value" id="statLeft">128</span>
-          <span class="kpi-sub" id="statLeftPct">100%</span>
-        </div>
-        <div class="kpi-card kpi-banned">
-          <span class="kpi-label">Banned</span>
-          <span class="kpi-value" id="statBanned">0</span>
-        </div>
-        <div class="kpi-card kpi-picked">
-          <span class="kpi-label">Picked / Played</span>
-          <span class="kpi-value" id="statPicked">0</span>
-        </div>
+        <div><span>Banned</span><strong id="statBanned"></strong></div>
+        <div><span>Picked</span><strong id="statPicked"></strong></div>
       </div>
     </section>
-
-    <!-- Active Pool Progress Bar -->
-    <div class="pool-meter" aria-label="Hero pool breakdown">
-      <div class="meter-track">
-        <div class="meter-seg meter-left" id="meterLeft" style="width:100%"></div>
-        <div class="meter-seg meter-picked" id="meterPicked" style="width:0%"></div>
-        <div class="meter-seg meter-banned" id="meterBanned" style="width:0%"></div>
-      </div>
-      <div class="meter-meta">
-        <span id="seriesStatusText">Game 1 &bull; Standard opening draft</span>
-        <span id="meterLegend">
-          <i class="dot dot-left"></i> Available
-          <i class="dot dot-picked"></i> Picked/Played
-          <i class="dot dot-banned"></i> Banned
-        </span>
-      </div>
-    </div>
-
-    <!-- Bo5 Unlocked Notice (hidden unless heroes roll back into pool) -->
     <div id="unlockedBanner" class="unlocked-banner" hidden></div>
 
-    <!-- Active Game Action Dock -->
-    <section class="action-dock">
-      <div class="dock-left" id="generalBrushWrap">
-        <span class="dock-label">Click Hero To:</span>
-        <div class="brush-bar" id="brushBar" role="radiogroup" aria-label="Click action mode">
-          <button class="brush-btn active" data-brush="ban">
-            <span class="brush-dot dot-banned"></span> Ban
-          </button>
-          <button class="brush-btn" data-brush="radiant">
-            <span class="brush-dot dot-radiant"></span> Pick <span id="teamALabelInline">Radiant</span>
-          </button>
-          <button class="brush-btn" data-brush="dire">
-            <span class="brush-dot dot-dire"></span> Pick <span id="teamBLabelInline">Dire</span>
-          </button>
-          <button class="brush-btn" data-brush="played">
-            <span class="brush-dot dot-picked"></span> Played (General)
-          </button>
-        </div>
-        <div class="priority-picker" id="generalPriorityWrap" title="Select which team has Last Pick for this lobby game">
-          <span class="dock-label">Last Pick:</span>
-          <div class="segmented segmented-sm" id="generalLastPickSegmented" role="radiogroup" aria-label="Last pick team">
-            <button type="button" class="seg-btn active" data-last-pick="none">None</button>
-            <button type="button" class="seg-btn seg-radiant" data-last-pick="radiant" id="generalLastPickRadiant">Radiant</button>
-            <button type="button" class="seg-btn seg-dire" data-last-pick="dire" id="generalLastPickDire">Dire</button>
-          </div>
-          <span class="priority-pair-hint" id="generalPriorityHint" hidden></span>
-        </div>
-      </div>
-      <div class="dock-left dock-mode-hint" id="specialModeDockHint" hidden>
-        <span class="dock-mode-pill" id="specialModePill">Captain's Mode</span>
-        <span class="dock-mode-desc" id="specialModeDesc">Click any remaining hero to lock the active turn.</span>
-      </div>
-
-      <div class="dock-right">
-        <button id="undoBtn" class="btn btn-ghost" disabled title="Undo last action (Ctrl+Z)">↩ Undo</button>
-        <button id="finishGameBtn" class="btn btn-primary" title="Save current game picks & bans into History and advance Game #">
-          Finish Game <span id="currentGameNumBadge">1</span> &amp; Next →
-        </button>
-        <button id="resetSeriesBtn" class="btn btn-danger-ghost" title="Reset bans, picks, and history for the current series only">Reset</button>
-      </div>
-    </section>
-
-    <!-- View Tabs -->
-    <nav class="view-tabs" aria-label="App views">
-      <button class="tab-btn active" data-view="board">Draft Board</button>
-      <button class="tab-btn" data-view="lists">Ban &amp; Remaining Lists</button>
-      <button class="tab-btn" data-view="history">Match History <span class="tab-count" id="historyCount">0</span></button>
-    </nav>
-
-    <!-- MAIN CONTENT -->
     <main class="main-content">
-      <!-- VIEW 1: DRAFT BOARD (Dota 2 In-Game Split Layout) -->
       <div id="viewBoard" class="view-pane active">
+        <button class="btn mobile-toggle" id="toggleDraft" aria-expanded="false" aria-controls="draftSidebar">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-swords"/></svg><span id="mobileDraftLabel">View draft</span><span id="mobileTimer" hidden></span><svg class="ui-icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </button>
         <div class="board-layout">
-          <!-- Left / Main: 2×2 Hero Portrait Grid -->
-          <section class="panel pool-panel">
-            <div class="panel-header">
-              <div>
-                <h2 class="panel-title">
-                  Remaining Heroes
-                  <span class="pill pill-left" id="poolRemainingBadge">128 left</span>
-                </h2>
-                <p class="panel-hint">Click any hero portrait to apply the selected action. Right-click (or Shift+click) to inspect/edit.</p>
+          <section class="panel pool-panel" aria-label="Hero pool">
+            <div class="pool-toolbar">
+              <h2>Hero Pool</h2>
+              <div class="search-wrap">
+                <svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <input id="heroSearch" class="search-input" placeholder="Search heroes…" aria-label="Search heroes" autocomplete="off" />
+                <button id="clearSearchBtn" class="search-clear" hidden aria-label="Clear search">×</button>
+                <kbd>/</kbd>
               </div>
-              <div class="pool-filters">
-                <div class="search-wrap">
-                  <input type="text" id="heroSearch" class="search-input" placeholder="Search hero… ( / )" autocomplete="off" />
-                  <button id="clearSearchBtn" class="search-clear" hidden aria-label="Clear search">×</button>
-                </div>
-                <div class="attr-filters" id="attrFilters">
-                  <button class="attr-btn active" data-attr="all">All</button>
-                  <button class="attr-btn attr-str" data-attr="str">STR</button>
-                  <button class="attr-btn attr-agi" data-attr="agi">AGI</button>
-                  <button class="attr-btn attr-int" data-attr="int">INT</button>
-                  <button class="attr-btn attr-uni" data-attr="uni">UNI</button>
-                </div>
-                <label class="mini-check" title="Show locked heroes dimmed in place inside the grid">
-                  <input type="checkbox" id="showLockedInGrid" checked />
-                  <span>Show Locked</span>
-                </label>
+              <div id="attrFilters" role="group" aria-label="Filter by attribute">
+                <button class="attr-btn active" data-attr="all">All</button>
+                <button class="attr-btn" data-attr="str" title="Strength">STR</button>
+                <button class="attr-btn" data-attr="agi" title="Agility">AGI</button>
+                <button class="attr-btn" data-attr="int" title="Intelligence">INT</button>
+                <button class="attr-btn" data-attr="uni" title="Universal">UNI</button>
               </div>
+              <label class="show-locked"><input type="checkbox" id="showLockedInGrid" checked /> Show locked</label>
             </div>
-
-            <div id="heroPoolContainer" class="hero-pool-container">
-              <!-- Populated by JS: Strength, Agility, Intelligence, Universal sections -->
+            <div class="actions">
+              <div id="generalBrushWrap">
+                <span class="overline">Click to</span>
+                <div id="brushBar" role="group" aria-label="Hero click action">
+                  <button class="brush-btn active" data-brush="ban"><svg class="ui-icon" aria-hidden="true"><use href="#i-ban"/></svg>Ban</button>
+                  <button class="brush-btn" data-brush="radiant"><svg class="ui-icon" aria-hidden="true"><use href="#i-radiant"/></svg><span><span class="pick-verb">Pick </span><span id="teamALabelInline">Radiant</span></span></button>
+                  <button class="brush-btn" data-brush="dire"><svg class="ui-icon" aria-hidden="true"><use href="#i-dire"/></svg><span><span class="pick-verb">Pick </span><span id="teamBLabelInline">Dire</span></span></button>
+                  <button class="brush-btn" data-brush="played"><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg>Played</button>
+                </div>
+              </div>
+              <div class="dock-mode-hint" id="specialModeDockHint" hidden>
+                <span class="dock-mode-pill" id="specialModePill"></span>
+                <span class="dock-mode-desc" id="specialModeDesc"></span>
+              </div>
+              <button id="undoBtn" class="btn" disabled title="Undo last action (Ctrl+Z)" aria-label="Undo"><svg class="ui-icon" aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
             </div>
+            <div id="heroPoolContainer" class="hero-pool-container"></div>
           </section>
 
-          <!-- Right Side: Teams, Phases & Draft Records (Dota 2 In-Game Style) -->
-          <aside class="sidebar">
-            <!-- Structured Draft Mode Stage (Captain's Mode / Reverse CM / Auction) -->
+          <aside class="sidebar" id="draftSidebar">
             <section id="draftStage" class="draft-stage" hidden aria-label="Active draft stage"></section>
-            <!-- Banned Section -->
-            <section class="panel record-panel panel-banned">
+            <section class="panel panel-current">
               <div class="record-header">
-                <h2 class="panel-title">
-                  <span class="section-dot dot-banned"></span> Banned Heroes
-                  <span class="pill pill-banned" id="bannedSectionCount">0</span>
-                </h2>
-                <span class="record-sub" id="bannedLockBadge">Locked out</span>
+                <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-swords"/></svg><span>Game <span id="trayGameNum">1</span> Draft</span></h2>
+                <button id="editTeamsBtn" class="utility" title="Rename teams" aria-label="Rename teams"><svg class="ui-icon" aria-hidden="true"><use href="#i-edit"/></svg></button>
               </div>
-              <div id="bannedList" class="record-list">
-                <div class="empty-state">No heroes banned yet.</div>
+              <div id="seriesStatusText"></div>
+              <div id="currentGameTray"></div>
+              <div class="priority-picker" id="generalPriorityWrap" title="Select which team has Last Pick for this lobby game">
+                <span class="dock-label">Last pick</span>
+                <div class="segmented segmented-sm" id="generalLastPickSegmented" role="group" aria-label="Last pick team">
+                  <button type="button" class="seg-btn active" data-last-pick="none">None</button>
+                  <button type="button" class="seg-btn seg-radiant" data-last-pick="radiant" id="generalLastPickRadiant">Radiant</button>
+                  <button type="button" class="seg-btn seg-dire" data-last-pick="dire" id="generalLastPickDire">Dire</button>
+                </div>
+                <span class="priority-pair-hint" id="generalPriorityHint" hidden></span>
+              </div>
+              <div class="finish-actions">
+                <button id="finishGameBtn" class="btn">Finish Game <span id="currentGameNumBadge">1</span><svg class="ui-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+                <button id="resetSeriesBtn" class="btn" title="Reset series" aria-label="Reset series"><svg class="ui-icon" aria-hidden="true"><use href="#i-reset"/></svg></button>
               </div>
             </section>
-
-            <!-- Picked / Played Section -->
-            <section class="panel record-panel panel-picked">
+            <section class="panel panel-banned">
               <div class="record-header">
-                <h2 class="panel-title">
-                  <span class="section-dot dot-picked"></span> Picked / Played
-                  <span class="pill pill-picked" id="pickedSectionCount">0</span>
-                </h2>
-                <button id="editTeamsBtn" class="btn-link" title="Rename teams">Rename Teams</button>
+                <h3><svg class="ui-icon" aria-hidden="true"><use href="#i-ban"/></svg> Banned Heroes <span id="bannedSectionCount">0</span></h3>
+                <span class="record-sub" id="bannedLockBadge"></span>
               </div>
-              <div id="pickedList" class="record-list">
-                <div class="empty-state">No heroes picked or played yet.</div>
-              </div>
+              <div id="bannedList" class="record-list"></div>
             </section>
-
-            <!-- Current Game Draft Tray -->
-            <section class="panel record-panel panel-current">
+            <section class="panel panel-picked">
               <div class="record-header">
-                <h2 class="panel-title">
-                  Game <span id="trayGameNum">1</span> Draft
-                </h2>
-                <span class="record-sub" id="traySummary">0 picks &bull; 0 bans</span>
+                <h3><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg> Picked / Played <span id="pickedSectionCount">0</span></h3>
               </div>
-              <div id="currentGameTray" class="current-tray">
-                <div class="empty-state">Marks made in this game appear here.</div>
-              </div>
+              <div id="pickedList" class="record-list"></div>
             </section>
           </aside>
         </div>
@@ -272,7 +207,7 @@
         <div class="lists-grid">
           <section class="panel list-card">
             <div class="record-header">
-              <h2 class="panel-title"><span class="section-dot dot-banned"></span> Ban Section <span class="pill pill-banned" id="listBanCount">0</span></h2>
+              <h2 class="panel-title"><span class="section-dot dot-banned"></span> Banned Heroes <span class="pill pill-banned" id="listBanCount">0</span></h2>
               <button class="btn btn-ghost btn-sm copy-col-btn" data-copy="banned">Copy</button>
             </div>
             <div id="listBannedContent" class="clean-list"></div>
@@ -288,7 +223,7 @@
 
           <section class="panel list-card list-card-wide">
             <div class="record-header">
-              <h2 class="panel-title"><span class="section-dot dot-left"></span> Heroes Left Among Total <span class="pill pill-left" id="listLeftCount">128 / 128</span></h2>
+              <h2 class="panel-title"><span class="section-dot dot-left"></span> Available Heroes <span class="pill pill-left" id="listLeftCount">128 / 128</span></h2>
               <div class="list-card-actions">
                 <input type="text" id="listSearch" class="search-input search-sm" placeholder="Filter remaining…" autocomplete="off" />
                 <button class="btn btn-ghost btn-sm copy-col-btn" data-copy="left">Copy</button>
@@ -305,7 +240,7 @@
           <div class="panel-header">
             <div>
               <h2 class="panel-title">Game &amp; Lobby History</h2>
-              <p class="panel-hint">Every finished game records its exact picks, bans, winner, and notes. Delete or restore any game anytime.</p>
+              <p class="panel-hint">Review picks, bans, winners, and notes from completed games.</p>
             </div>
             <div class="history-stats" id="historySummaryStats"></div>
           </div>
@@ -542,12 +477,6 @@
     </div>
   </div>
 
-  <!-- Floating Corner Help Button -->
-  <button type="button" id="guideFabBtn" class="guide-fab" aria-label="How to use this site" title="How to use Dota 2 Lobby Knockouts">
-    <span class="guide-fab-icon" aria-hidden="true">?</span>
-    <span class="guide-fab-label">How to Use</span>
-  </button>
-
   <!-- How to Use / Instructions Modal (closes only via ×, Got it, or Escape) -->
   <div id="guideModal" class="modal-backdrop" hidden>
     <div class="modal-card modal-card-guide" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
@@ -564,7 +493,8 @@
           <ol class="guide-steps">
             <li>Pick a <strong>Ruleset</strong> (<code>Endless Lobby</code>, <code>Lockout Bo3</code>, or <code>Lockout Bo5</code>).</li>
             <li>Pick a <strong>Draft Mode</strong> (<code>General</code>, <code>Captain's Mode</code>, <code>Reverse CM</code>, or <code>Auction</code>).</li>
-            <li>Click hero portraits to ban or pick, then hit <strong>Finish Game &amp; Next →</strong> to log the match and advance.</li>
+            <li>On smaller screens, tap the game summary above the hero pool to see team picks and draft controls.</li>
+            <li>Click hero portraits to ban or pick, then hit <strong>Finish Game</strong> to log the match and advance.</li>
           </ol>
         </section>
 
@@ -604,7 +534,7 @@
           <h4 class="guide-heading">Reset Buttons &amp; Shortcuts</h4>
           <ul class="guide-list">
             <li><strong>Reset Draft Steps:</strong> Clears only the current game's CM/RCM draft back to Step 1 (keeps history; undoable).</li>
-            <li><strong>Reset:</strong> Resets the active series back to Game 1 (keeps series name/settings; undoable).</li>
+            <li><strong>Reset series:</strong> Resets the active series back to Game 1 (keeps series name/settings; undoable).</li>
             <li><strong>Delete / Clear All Data:</strong> Top-bar buttons to remove one series or wipe all saved browser data.</li>
           </ul>
           <div class="guide-shortcuts">
@@ -627,8 +557,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="heroes.js"></script>
-  <script src="draft-modes.js?v=4"></script>
+  <script src="draft-modes.js?v=5"></script>
   <script src="session.js?v=4"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

@@ -517,6 +517,12 @@
     const nodes = stage.querySelectorAll('.draft-timer');
     const disp = getTimerDisplayState();
 
+    const mobileTimer = document.getElementById('mobileTimer');
+    if (mobileTimer) {
+      mobileTimer.hidden = !nodes.length;
+      mobileTimer.textContent = disp.text;
+    }
+
     nodes.forEach((node) => {
       const modeEl = node.querySelector('.draft-timer-mode');
       if (modeEl) {
@@ -1266,7 +1272,7 @@
             'Pre-Ban Mode ON — clicking any remaining hero bans it instantly.';
         } else if (auc.activeHeroId !== null) {
           els.specialModeDesc.textContent =
-            'Bidding live! Place bids below or click another hero to swap the block.';
+            'Bidding live! Place bids in the draft or click another hero to swap the block.';
         } else {
           els.specialModeDesc.textContent =
             'Click any remaining hero (or press Random Hero) to start bidding.';
@@ -1673,7 +1679,7 @@
               ${
                 auc.preBanMode
                   ? 'Click any remaining hero to ban it before bidding, or toggle Pre-Ban Mode OFF to nominate heroes.'
-                  : 'Click any remaining hero in the pool below or press <b>Random Hero</b> to open bidding.'
+                  : 'Click any remaining hero in the hero pool or press <b>Random Hero</b> to open bidding.'
               }
             </p>
             <button type="button" class="btn btn-primary btn-sm" data-action="auction-random" ${computed.available.length === 0 ? 'disabled' : ''}>🎲 Random Hero</button>
