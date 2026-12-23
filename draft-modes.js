@@ -9,6 +9,9 @@
 
   const MODES = ['general', 'captains', 'reverse_captains', 'auction'];
 
+  // Official Dota 2 Patch 7.34–7.42 Captain's Mode Reserve (Extra) Time bank per team: 130s (2:10)
+  const CM_DEFAULT_RESERVE_SEC = 130;
+
   const MODE_META = {
     general: {
       label: 'General',
@@ -114,7 +117,7 @@
     const s = Math.max(0, Math.ceil(Number(sec) || 0));
     const m = Math.floor(s / 60);
     const rem = s % 60;
-    return m > 0 ? `${m}:${String(rem).padStart(2, '0')}` : `${rem}s`;
+    return `${m}:${String(rem).padStart(2, '0')}`;
   }
 
   function clampInt(val, min, max, fallback) {
@@ -154,6 +157,10 @@
       steps: [],
       timerSec: 30,
       timerEnabled: false,
+      reserve: {
+        radiant: CM_DEFAULT_RESERVE_SEC,
+        dire: CM_DEFAULT_RESERVE_SEC,
+      },
     };
   }
 
@@ -203,7 +210,13 @@
       }
     }
 
-    return { firstPick, steps, timerSec, timerEnabled };
+    const rawReserve = raw.reserve && typeof raw.reserve === 'object' ? raw.reserve : {};
+    const reserve = {
+      radiant: clampInt(rawReserve.radiant, 0, CM_DEFAULT_RESERVE_SEC, CM_DEFAULT_RESERVE_SEC),
+      dire: clampInt(rawReserve.dire, 0, CM_DEFAULT_RESERVE_SEC, CM_DEFAULT_RESERVE_SEC),
+    };
+
+    return { firstPick, steps, timerSec, timerEnabled, reserve };
   }
 
   function normalizeAuction(raw, heroMap) {
@@ -267,6 +280,25 @@
     }
     if (!Array.isArray(series.cm.steps)) series.cm.steps = [];
     if (series.cm.firstPick !== 'dire') series.cm.firstPick = 'radiant';
+    if (!series.cm.reserve || typeof series.cm.reserve !== 'object') {
+      series.cm.reserve = {
+        radiant: CM_DEFAULT_RESERVE_SEC,
+        dire: CM_DEFAULT_RESERVE_SEC,
+      };
+    } else {
+      series.cm.reserve.radiant = clampInt(
+        series.cm.reserve.radiant,
+        0,
+        CM_DEFAULT_RESERVE_SEC,
+        CM_DEFAULT_RESERVE_SEC
+      );
+      series.cm.reserve.dire = clampInt(
+        series.cm.reserve.dire,
+        0,
+        CM_DEFAULT_RESERVE_SEC,
+        CM_DEFAULT_RESERVE_SEC
+      );
+    }
     return series.cm;
   }
 
@@ -354,10 +386,84 @@
   const timer = {
     contextKey: '',
     remaining: 30,
+    inReserve: false,
+    reserve: {
+      radiant: CM_DEFAULT_RESERVE_SEC,
+      dire: CM_DEFAULT_RESERVE_SEC,
+    },
+    actingTeam: null,
+    isCM: false,
+    activeSeries: null,
     running: false,
     intervalId: null,
     customBids: { radiant: '', dire: '' },
   };
+
+  function normalizeReserveBank(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      radiant: clampInt(src.radiant, 0, CM_DEFAULT_RESERVE_SEC, CM_DEFAULT_RESERVE_SEC),
+      dire: clampInt(src.dire, 0, CM_DEFAULT_RESERVE_SEC, CM_DEFAULT_RESERVE_SEC),
+    };
+  }
+
+  function getReserveVal(team, cmObj) {
+    const key = team === 'dire' ? 'dire' : 'radiant';
+    if (cmObj && cmObj.reserve) {
+      return clampInt(cmObj.reserve[key], 0, CM_DEFAULT_RESERVE_SEC, CM_DEFAULT_RESERVE_SEC);
+    }
+    if (timer.activeSeries && timer.isCM && timer.activeSeries.cm && timer.activeSeries.cm.reserve) {
+      return clampInt(timer.activeSeries.cm.reserve[key], 0, CM_DEFAULT_RESERVE_SEC, CM_DEFAULT_RESERVE_SEC);
+    }
+    return clampInt(timer.reserve[key], 0, CM_DEFAULT_RESERVE_SEC, CM_DEFAULT_RESERVE_SEC);
+  }
+
+  function setReserveVal(team, value) {
+    const key = team === 'dire' ? 'dire' : 'radiant';
+    const next = clampInt(value, 0, CM_DEFAULT_RESERVE_SEC, 0);
+    timer.reserve[key] = next;
+    if (timer.activeSeries && timer.isCM) {
+      const cm = ensureCM(timer.activeSeries);
+      cm.reserve[key] = next;
+    }
+    return next;
+  }
+
+  function bindTimerSeriesMeta(series) {
+    timer.activeSeries = series || null;
+    if (!series) {
+      timer.isCM = false;
+      timer.actingTeam = null;
+      return;
+    }
+    const mode = normalizeDraftMode(series.draftMode);
+    if (mode === 'captains' || mode === 'reverse_captains') {
+      const cm = ensureCM(series);
+      const step = getActiveCMStep(series);
+      timer.isCM = true;
+      timer.actingTeam = step ? step.actingTeam : null;
+      timer.reserve = normalizeReserveBank(cm.reserve);
+    } else {
+      timer.isCM = false;
+      timer.actingTeam = null;
+    }
+  }
+
+  function getTimerDisplayState() {
+    const useReserve = Boolean(timer.isCM && timer.inReserve && timer.actingTeam);
+    const value = useReserve ? getReserveVal(timer.actingTeam) : Math.max(0, Number(timer.remaining) || 0);
+    const isWarn = useReserve ? value > 0 && value <= 30 : value > 0 && value <= 5;
+    const isZero = value <= 0;
+    return {
+      useReserve,
+      value,
+      text: formatTimer(value),
+      modeLabel: useReserve ? 'RESERVE' : timer.isCM ? 'BASE' : '',
+      showMode: timer.isCM,
+      isWarn,
+      isZero,
+    };
+  }
 
   function clearTimerInterval() {
     if (timer.intervalId !== null) {
@@ -370,6 +476,10 @@
   function stopTimer() {
     clearTimerInterval();
     timer.contextKey = '';
+    timer.inReserve = false;
+    timer.actingTeam = null;
+    timer.isCM = false;
+    timer.activeSeries = null;
   }
 
   function getTimerMeta(series) {
@@ -405,18 +515,34 @@
     const stage = document.getElementById('draftStage');
     if (!stage) return;
     const nodes = stage.querySelectorAll('.draft-timer');
-    const text = formatTimer(timer.remaining);
-    const isWarn = timer.remaining > 0 && timer.remaining <= 5;
-    const isZero = timer.remaining <= 0;
+    const disp = getTimerDisplayState();
 
     nodes.forEach((node) => {
+      const modeEl = node.querySelector('.draft-timer-mode');
+      if (modeEl) {
+        modeEl.textContent = disp.modeLabel;
+        modeEl.hidden = !disp.showMode;
+      }
       const valEl = node.querySelector('.draft-timer-value');
-      if (valEl) valEl.textContent = text;
-      else node.textContent = text;
-      node.classList.toggle('is-warning', isWarn);
-      node.classList.toggle('is-expired', isZero);
+      if (valEl) valEl.textContent = disp.text;
+      else node.textContent = disp.text;
+      node.classList.toggle('is-reserve', disp.useReserve);
+      node.classList.toggle('is-warning', disp.isWarn);
+      node.classList.toggle('is-expired', disp.isZero);
       node.classList.toggle('is-running', timer.running);
-      node.classList.toggle('is-paused', !timer.running && !isZero);
+      node.classList.toggle('is-paused', !timer.running && !disp.isZero);
+    });
+
+    stage.querySelectorAll('.cm-reserve-badge[data-reserve-team]').forEach((badge) => {
+      const team = badge.dataset.reserveTeam === 'dire' ? 'dire' : 'radiant';
+      const val = getReserveVal(team);
+      badge.textContent = `Reserve ${formatTimer(val)}`;
+      badge.classList.toggle(
+        'is-active',
+        Boolean(timer.isCM && timer.inReserve && timer.actingTeam === team && val > 0)
+      );
+      badge.classList.toggle('is-warning', val <= 30 && val > 0);
+      badge.classList.toggle('is-expired', val <= 0);
     });
 
     const toggleBtn = stage.querySelector('[data-action="timer-toggle"]');
@@ -427,13 +553,54 @@
 
   function startTimerInterval() {
     if (timer.intervalId !== null) clearInterval(timer.intervalId);
-    if (timer.remaining <= 0) {
+
+    // Determine whether we can tick base time or acting team's reserve bank
+    if (timer.isCM && timer.actingTeam) {
+      if (timer.remaining > 0 && !timer.inReserve) {
+        timer.inReserve = false;
+      } else {
+        const resVal = getReserveVal(timer.actingTeam);
+        if (resVal <= 0) {
+          timer.running = false;
+          updateTimerDomOnly();
+          return;
+        }
+        timer.remaining = 0;
+        timer.inReserve = true;
+      }
+    } else if (timer.remaining <= 0) {
+      timer.inReserve = false;
       timer.running = false;
       updateTimerDomOnly();
       return;
+    } else {
+      timer.inReserve = false;
     }
+
     timer.running = true;
     timer.intervalId = setInterval(() => {
+      if (timer.isCM && timer.actingTeam) {
+        if (!timer.inReserve && timer.remaining > 0) {
+          timer.remaining = Math.max(0, timer.remaining - 1);
+          if (timer.remaining === 0) {
+            if (getReserveVal(timer.actingTeam) > 0) {
+              timer.inReserve = true;
+            } else {
+              clearTimerInterval();
+            }
+          }
+        } else {
+          timer.inReserve = true;
+          const nextRes = setReserveVal(timer.actingTeam, getReserveVal(timer.actingTeam) - 1);
+          if (nextRes <= 0) {
+            clearTimerInterval();
+          }
+        }
+        updateTimerDomOnly();
+        return;
+      }
+
+      timer.inReserve = false;
       timer.remaining = Math.max(0, timer.remaining - 1);
       updateTimerDomOnly();
       if (timer.remaining <= 0) {
@@ -446,11 +613,13 @@
 
   function syncTimerContext(series) {
     const meta = getTimerMeta(series);
+    bindTimerSeriesMeta(series);
     if (meta.key === timer.contextKey) return;
 
     clearTimerInterval();
     timer.contextKey = meta.key;
     timer.remaining = meta.defaultSec;
+    timer.inReserve = false;
 
     const isRemoteClient =
       typeof window !== 'undefined' &&
@@ -464,11 +633,20 @@
   }
 
   function getTimerSnapshot() {
+    const reserve = {
+      radiant: getReserveVal('radiant'),
+      dire: getReserveVal('dire'),
+    };
+    const inReserve = Boolean(timer.isCM && timer.inReserve && timer.actingTeam);
+    const activeLeft = inReserve ? reserve[timer.actingTeam] : Math.max(0, Number(timer.remaining) || 0);
     return {
       contextKey: timer.contextKey,
       remaining: timer.remaining,
+      inReserve,
+      actingTeam: timer.actingTeam,
+      reserve,
       running: timer.running,
-      endsAt: timer.running ? Date.now() + timer.remaining * 1000 : null,
+      endsAt: timer.running ? Date.now() + activeLeft * 1000 : null,
     };
   }
 
@@ -478,13 +656,41 @@
     if (typeof snap.contextKey === 'string') {
       timer.contextKey = snap.contextKey;
     }
+    if (snap.actingTeam === 'radiant' || snap.actingTeam === 'dire') {
+      timer.actingTeam = snap.actingTeam;
+    }
+    if (snap.reserve && typeof snap.reserve === 'object') {
+      const normalized = normalizeReserveBank(snap.reserve);
+      timer.reserve = normalized;
+      if (timer.activeSeries && timer.isCM) {
+        const cm = ensureCM(timer.activeSeries);
+        cm.reserve.radiant = normalized.radiant;
+        cm.reserve.dire = normalized.dire;
+      }
+    }
+
+    timer.inReserve = Boolean(timer.isCM && snap.inReserve);
+
     if (snap.running && Number.isFinite(Number(snap.endsAt))) {
-      const rem = Math.max(0, Math.ceil((Number(snap.endsAt) - Date.now()) / 1000));
-      timer.remaining = rem;
-      if (rem > 0) {
-        startTimerInterval();
+      const left = Math.max(0, Math.ceil((Number(snap.endsAt) - Date.now()) / 1000));
+      if (timer.inReserve && timer.isCM && timer.actingTeam) {
+        timer.remaining = 0;
+        setReserveVal(timer.actingTeam, left);
+        if (left > 0) {
+          startTimerInterval();
+        } else {
+          updateTimerDomOnly();
+        }
       } else {
-        updateTimerDomOnly();
+        timer.remaining = left;
+        if (left > 0) {
+          startTimerInterval();
+        } else if (timer.isCM && timer.actingTeam && getReserveVal(timer.actingTeam) > 0) {
+          timer.inReserve = true;
+          startTimerInterval();
+        } else {
+          updateTimerDomOnly();
+        }
       }
     } else {
       timer.remaining = Math.max(0, Number(snap.remaining) || 0);
@@ -503,21 +709,36 @@
     const meta = getTimerMeta(series);
     if (!meta.active) return;
 
+    bindTimerSeriesMeta(series);
     if (timer.contextKey !== meta.key) {
       timer.contextKey = meta.key;
       timer.remaining = meta.defaultSec;
+      timer.inReserve = false;
     }
+
+    const mode = normalizeDraftMode(series.draftMode);
+    const isCMMode = mode === 'captains' || mode === 'reverse_captains';
 
     if (timer.running) {
       clearTimerInterval();
-      if (series.draftMode === 'captains' || series.draftMode === 'reverse_captains') {
+      if (isCMMode) {
         ensureCM(series).timerEnabled = false;
       }
       updateTimerDomOnly();
     } else {
-      if (timer.remaining <= 0) timer.remaining = meta.defaultSec;
-      if (series.draftMode === 'captains' || series.draftMode === 'reverse_captains') {
+      if (isCMMode && timer.actingTeam) {
+        if (timer.remaining <= 0 || timer.inReserve) {
+          if (getReserveVal(timer.actingTeam) <= 0) {
+            updateTimerDomOnly();
+            return;
+          }
+          timer.remaining = 0;
+          timer.inReserve = true;
+        }
         ensureCM(series).timerEnabled = true;
+      } else {
+        timer.inReserve = false;
+        if (timer.remaining <= 0) timer.remaining = meta.defaultSec;
       }
       startTimerInterval();
     }
@@ -526,9 +747,26 @@
   function resetTimer(series) {
     const meta = getTimerMeta(series);
     clearTimerInterval();
+    bindTimerSeriesMeta(series);
     timer.contextKey = meta.key;
     timer.remaining = meta.defaultSec;
+    timer.inReserve = false;
     updateTimerDomOnly();
+  }
+
+  function getRoleActorLabel(series, role) {
+    if (role === 'host' || role === 'host_radiant' || role === 'host_dire') return 'Host';
+    if (role === 'admin') return 'Co-Admin';
+    if (role === 'radiant') return `${teamLabel(series, 'radiant')} Captain`;
+    if (role === 'dire') return `${teamLabel(series, 'dire')} Captain`;
+    return '';
+  }
+
+  function notifyTimerToggle(series, ctx, opts) {
+    if (!opts || !opts.byRole || !ctx || typeof ctx.showToast !== 'function') return;
+    const actor = getRoleActorLabel(series, opts.byRole);
+    if (!actor) return;
+    ctx.showToast(`${actor} ${timer.running ? 'resumed' : 'paused'} the timer`);
   }
 
   window.addEventListener('beforeunload', clearTimerInterval);
@@ -540,10 +778,19 @@
   function resetForNextGame(series) {
     clearTimerInterval();
     timer.contextKey = '';
+    timer.inReserve = false;
+    timer.reserve = {
+      radiant: CM_DEFAULT_RESERVE_SEC,
+      dire: CM_DEFAULT_RESERVE_SEC,
+    };
     timer.customBids = { radiant: '', dire: '' };
 
     if (series.cm) {
       series.cm.steps = [];
+      series.cm.reserve = {
+        radiant: CM_DEFAULT_RESERVE_SEC,
+        dire: CM_DEFAULT_RESERVE_SEC,
+      };
     }
     if (series.auction) {
       series.auction.activeHeroId = null;
@@ -752,6 +999,7 @@
     }
     if (action === 'timer_toggle') {
       toggleTimer(series);
+      notifyTimerToggle(series, ctx, opts);
       if (ctx.onTimerSync) ctx.onTimerSync();
       ctx.saveState();
       return true;
@@ -798,8 +1046,17 @@
         delete series.currentMarks[step.heroId];
       }
       cm.steps = [];
+      cm.reserve = {
+        radiant: CM_DEFAULT_RESERVE_SEC,
+        dire: CM_DEFAULT_RESERVE_SEC,
+      };
       clearTimerInterval();
       timer.contextKey = '';
+      timer.inReserve = false;
+      timer.reserve = {
+        radiant: CM_DEFAULT_RESERVE_SEC,
+        dire: CM_DEFAULT_RESERVE_SEC,
+      };
       ctx.saveState();
       ctx.renderAll();
       ctx.showToast('Reset draft steps for this game');
@@ -812,6 +1069,7 @@
     const auc = ensureAuction(series);
     if (action === 'timer_toggle') {
       toggleTimer(series);
+      notifyTimerToggle(series, ctx, opts);
       if (ctx.onTimerSync) ctx.onTimerSync();
       ctx.saveState();
       return true;
@@ -1082,9 +1340,11 @@
       ? `Step ${activeStep.stepIndex + 1} / ${seq.length}`
       : `${seq.length} / ${seq.length}`;
 
-    const timerWarn = timer.remaining > 0 && timer.remaining <= 5 ? ' is-warning' : '';
-    const timerZero = timer.remaining <= 0 ? ' is-expired' : '';
-    const timerStateCls = timer.running ? ' is-running' : ' is-paused';
+    const timerDisp = getTimerDisplayState();
+    const timerReserveCls = timerDisp.useReserve ? ' is-reserve' : '';
+    const timerWarn = timerDisp.isWarn ? ' is-warning' : '';
+    const timerZero = timerDisp.isZero ? ' is-expired' : '';
+    const timerStateCls = timer.running ? ' is-running' : !timerDisp.isZero ? ' is-paused' : '';
 
     // 24-step progress pips
     const pipsHtml = seq
@@ -1163,6 +1423,14 @@
       const bansHtml = banSlotsDef.map((d, i) => renderSlot(d, 'ban', i)).join('');
       const filledPicks = pickSlotsDef.filter((d) => recordedByIndex.has(d.stepIndex)).length;
       const filledBans = banSlotsDef.filter((d) => recordedByIndex.has(d.stepIndex)).length;
+      const reserveVal = getReserveVal(team, cm);
+      const reserveCls = [
+        timer.inReserve && activeStep && activeStep.actingTeam === team && reserveVal > 0 ? 'is-active' : '',
+        reserveVal <= 30 && reserveVal > 0 ? 'is-warning' : '',
+        reserveVal <= 0 ? 'is-expired' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       return `
         <div class="cm-team-panel team-${team}">
@@ -1172,6 +1440,7 @@
               <span class="cm-team-name">${escapeHtml(name)}</span>
               <span class="cm-fp-badge ${isFP ? 'is-fp' : 'is-lp'}">${isFP ? '1st Pick' : 'Last Pick'}</span>
             </div>
+            <span class="cm-reserve-badge${reserveCls ? ` ${reserveCls}` : ''}" data-reserve-team="${team}" title="Team Reserve (Extra) Time — starts at 2:10">Reserve ${escapeHtml(formatTimer(reserveVal))}</span>
             <span class="cm-team-counts">${filledPicks}/5 Picks • ${filledBans}/7 Bans</span>
           </div>
           <div class="cm-row-label">Picks (5)</div>
@@ -1226,10 +1495,11 @@
           </div>
 
           <div class="stage-controls">
-            <div class="draft-timer${timerWarn}${timerZero}${timerStateCls}" title="Optional turn timer (Phase 1 bans: 15s, others: 30s)">
-              <span class="draft-timer-value">${escapeHtml(formatTimer(timer.remaining))}</span>
+            <div class="draft-timer${timerReserveCls}${timerWarn}${timerZero}${timerStateCls}" title="Official CM turn timer (Phase 1 bans: 15s, others: 30s) + 2:10 Reserve Time per team">
+              <span class="draft-timer-mode">${escapeHtml(timerDisp.modeLabel)}</span>
+              <span class="draft-timer-value">${escapeHtml(timerDisp.text)}</span>
               <button type="button" class="timer-btn" data-action="timer-toggle" ${activeStep ? '' : 'disabled'}>${timer.running ? 'Pause' : 'Start'}</button>
-              <button type="button" class="timer-btn" data-action="timer-reset" title="Reset turn timer" ${activeStep ? '' : 'disabled'}>↺</button>
+              <button type="button" class="timer-btn" data-action="timer-reset" title="Reset current turn base timer" ${activeStep ? '' : 'disabled'}>↺</button>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" data-action="cm-undo-step" ${canUndoStep ? '' : 'disabled'}>↩ Undo Step</button>
             <button type="button" class="btn btn-ghost btn-sm" data-action="cm-swap-fp" ${canSwap ? '' : 'disabled'} title="${canSwap ? 'Swap Radiant/Dire first & last pick' : 'Can only swap before step 1'}">⇄ Swap</button>
@@ -1375,6 +1645,7 @@
               ${leaderOver ? `<div class="auction-warn-badge">⚠ Leading bid exceeds remaining budget!</div>` : ''}
             </div>
             <div class="draft-timer${timerWarn}${timerZero}${timerStateCls}">
+              <span class="draft-timer-mode" hidden></span>
               <span class="draft-timer-value">${escapeHtml(formatTimer(timer.remaining))}</span>
               <button type="button" class="timer-btn" data-action="timer-toggle">${timer.running ? 'Pause' : 'Start'}</button>
               <button type="button" class="timer-btn" data-action="timer-reset" title="Reset bid timer">↺</button>
@@ -1471,6 +1742,7 @@
 
     // Reset countdown timer on each new bid
     if (auc.timerEnabled) {
+      timer.inReserve = false;
       timer.remaining = clampInt(auc.timerSec, 3, 180, 12);
       startTimerInterval();
     }
@@ -1502,7 +1774,11 @@
         if (checkSessionIntercept(ctx, { type: mode === 'auction' ? 'auction_action' : 'cm_action', action: 'timer_toggle' })) {
           return true;
         }
-        runCMAction('timer_toggle', series, ctx);
+        if (mode === 'auction') {
+          runAuctionAction('timer_toggle', undefined, undefined, series, ctx);
+        } else {
+          runCMAction('timer_toggle', series, ctx);
+        }
         return true;
       }
       if (action === 'timer-reset') {
@@ -1510,7 +1786,11 @@
         if (checkSessionIntercept(ctx, { type: mode === 'auction' ? 'auction_action' : 'cm_action', action: 'timer_reset' })) {
           return true;
         }
-        runCMAction('timer_reset', series, ctx);
+        if (mode === 'auction') {
+          runAuctionAction('timer_reset', undefined, undefined, series, ctx);
+        } else {
+          runCMAction('timer_reset', series, ctx);
+        }
         return true;
       }
 
@@ -1659,6 +1939,7 @@
     MODES,
     MODE_META,
     CM_TEMPLATE,
+    CM_DEFAULT_RESERVE_SEC,
     createDefaultCM,
     createDefaultAuction,
     normalizeDraftMode,
