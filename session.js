@@ -7,7 +7,9 @@
   'use strict';
 
   const MATCH_ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const ADMIN_TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
   const PEER_PREFIX = 'd2ko-v1-';
+  const PUBLIC_CLIENT_ROLES = ['radiant', 'dire', 'spectator'];
   const VALID_CLIENT_ROLES = ['radiant', 'dire', 'spectator', 'admin'];
   const VALID_HOST_ROLES = ['host', 'host_radiant', 'host_dire'];
   const JOIN_TIMEOUT_MS = 12000;
@@ -79,6 +81,24 @@
     return `DOTA-${suffix}`;
   }
 
+  function generateAdminToken() {
+    let token = '';
+    const len = 14;
+    const cryptoObj = typeof window !== 'undefined' ? window.crypto : null;
+    if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+      const buf = new Uint8Array(len);
+      cryptoObj.getRandomValues(buf);
+      for (let i = 0; i < len; i++) {
+        token += ADMIN_TOKEN_ALPHABET[buf[i] % ADMIN_TOKEN_ALPHABET.length];
+      }
+    } else {
+      for (let i = 0; i < len; i++) {
+        token += ADMIN_TOKEN_ALPHABET[Math.floor(Math.random() * ADMIN_TOKEN_ALPHABET.length)];
+      }
+    }
+    return token;
+  }
+
   function matchIdToPeerId(matchId) {
     const clean = normalizeMatchId(matchId).toLowerCase().replace(/[^a-z0-9-]/g, '');
     return clean ? `${PEER_PREFIX}${clean}` : '';
@@ -92,7 +112,15 @@
       loc && loc.origin && loc.origin !== 'null'
         ? `${loc.origin}${loc.pathname}`
         : String(loc?.href || '').split('?')[0].split('#')[0];
-    return `${base}?match=${encodeURIComponent(normId)}&role=${encodeURIComponent(safeRole)}`;
+    let url = `${base}?match=${encodeURIComponent(normId)}&role=${encodeURIComponent(safeRole)}`;
+    if (safeRole === 'admin' && state.adminToken) {
+      url += `&key=${encodeURIComponent(state.adminToken)}`;
+    }
+    return url;
+  }
+
+  function normalizePublicClientRole(role) {
+    return PUBLIC_CLIENT_ROLES.includes(role) ? role : 'spectator';
   }
 
   function normalizeClientRole(role) {
@@ -113,6 +141,10 @@
 
   function roleCanControlAdmin(role) {
     return role === 'host' || role === 'host_radiant' || role === 'host_dire' || role === 'admin';
+  }
+
+  function roleCanToggleTimer(role) {
+    return role !== 'spectator';
   }
 
   function roleCaptainTeam(role) {
@@ -168,6 +200,9 @@
     connecting: false,
     matchId: '',
     role: 'host',
+    adminToken: '',
+    pendingAdminKey: '',
+    pendingAdminMatchId: '',
     peer: null,
     hostConn: null, // client -> host DataConnection
     connections: new Map(), // host: Map<DataConnection, { peerId, role, joinedAt }>
@@ -226,6 +261,7 @@
 
       joinMatchIdInput: $('joinMatchIdInput'),
       joinRoleSelect: $('joinRoleSelect'),
+      joinAdminInviteBadge: $('joinAdminInviteBadge'),
       joinStatusNote: $('joinStatusNote'),
       sessionCancelJoinBtn: $('sessionCancelJoinBtn'),
       connectSessionBtn: $('connectSessionBtn'),
@@ -233,6 +269,7 @@
       sessionActiveView: $('sessionActiveView'),
       activeModalMatchId: $('activeModalMatchId'),
       activeModalRole: $('activeModalRole'),
+      adminInviteRow: $('adminInviteRow'),
       modalPeerList: $('modalPeerList'),
       modalLeaveSessionBtn: $('modalLeaveSessionBtn'),
       modalDoneSessionBtn: $('modalDoneSessionBtn'),
@@ -439,11 +476,38 @@
 
     switch (msg.type) {
       case 'HELLO': {
-        const nextRole = normalizeClientRole(msg.role);
+        let nextRole;
+        let roleAssignedPayload = null;
+        if (msg.role === 'admin') {
+          if (
+            typeof msg.adminKey === 'string' &&
+            msg.adminKey &&
+            state.adminToken &&
+            msg.adminKey === state.adminToken
+          ) {
+            nextRole = 'admin';
+            roleAssignedPayload = {
+              type: 'ROLE_ASSIGNED',
+              role: 'admin',
+            };
+          } else {
+            nextRole = 'spectator';
+            roleAssignedPayload = {
+              type: 'ROLE_ASSIGNED',
+              role: 'spectator',
+              reason: 'Invalid or missing Co-Admin invite key — joined as Spectator.',
+            };
+          }
+        } else {
+          nextRole = normalizePublicClientRole(msg.role);
+        }
         const changed = meta.role !== nextRole;
         meta.role = nextRole;
         state.participants = buildParticipants();
         safeSend(conn, buildStateSyncPayload('WELCOME'));
+        if (roleAssignedPayload) {
+          safeSend(conn, roleAssignedPayload);
+        }
         if (changed) {
           broadcastParticipants();
           toast(`${roleLabel(nextRole)} joined match ${state.matchId}`, 'success');
@@ -529,8 +593,14 @@
 
       case 'AUCTION_ACTION': {
         const senderRole = meta.role;
-        if (!roleCanControlAdmin(senderRole)) {
-          rejectIntent(conn, 'Only Host / Admin can control auction resolution.');
+        const isTimerToggle = msg.action === 'timer_toggle';
+        if (isTimerToggle ? !roleCanToggleTimer(senderRole) : !roleCanControlAdmin(senderRole)) {
+          rejectIntent(
+            conn,
+            isTimerToggle
+              ? 'Spectators cannot pause or resume the timer.'
+              : 'Only Host / Admin can control auction resolution.'
+          );
           return;
         }
         const ok = callbacks.applyRemoteAuctionAction({
@@ -538,6 +608,7 @@
           heroId: msg.heroId !== undefined ? Number(msg.heroId) : undefined,
           payload: msg.payload,
           role: senderRole,
+          byRole: senderRole,
           reject: (reason) => rejectIntent(conn, reason),
         });
         if (ok) {
@@ -552,14 +623,21 @@
 
       case 'CM_ACTION': {
         const senderRole = meta.role;
-        if (!roleCanControlAdmin(senderRole)) {
-          rejectIntent(conn, 'Only Host / Admin can use Captain\'s Mode controls.');
+        const isTimerToggle = msg.action === 'timer_toggle';
+        if (isTimerToggle ? !roleCanToggleTimer(senderRole) : !roleCanControlAdmin(senderRole)) {
+          rejectIntent(
+            conn,
+            isTimerToggle
+              ? 'Spectators cannot pause or resume the timer.'
+              : "Only Host / Admin can use Captain's Mode controls."
+          );
           return;
         }
         const ok = callbacks.applyRemoteCMAction({
           action: msg.action,
           payload: msg.payload,
           role: senderRole,
+          byRole: senderRole,
           reject: (reason) => rejectIntent(conn, reason),
         });
         if (ok) {
@@ -684,6 +762,19 @@
       return;
     }
 
+    if (msg.type === 'ROLE_ASSIGNED') {
+      const assigned = normalizeClientRole(msg.role);
+      state.role = assigned;
+      renderSessionUI();
+      if (typeof callbacks.onSessionChange === 'function') callbacks.onSessionChange();
+      if (msg.reason) {
+        toast(msg.reason, 'error');
+      } else if (assigned === 'admin') {
+        toast(`Co-Admin access verified for Match ${state.matchId}!`, 'success');
+      }
+      return;
+    }
+
     if (msg.type === 'ACTION_REJECTED') {
       toast(msg.reason || 'Action not allowed for your role.', 'error');
       return;
@@ -755,6 +846,7 @@
     state.matchId = matchId;
     state.role = role;
     state.isHost = true;
+    state.adminToken = generateAdminToken();
     setBusyButtons(true, 'host');
 
     let peer;
@@ -812,7 +904,18 @@
     return true;
   }
 
-  function joinSession(rawMatchId, joinRole) {
+  function setJoinAdminInviteUi(enabled) {
+    if (el.joinAdminInviteBadge) {
+      el.joinAdminInviteBadge.hidden = !enabled;
+    }
+    if (el.joinRoleSelect) {
+      el.joinRoleSelect.disabled = enabled;
+      const group = el.joinRoleSelect.closest('.field-group');
+      if (group) group.hidden = enabled;
+    }
+  }
+
+  function joinSession(rawMatchId, joinRole, opts = {}) {
     if (typeof window.Peer !== 'function') {
       const msg = 'PeerJS failed to load. Refresh the page and check your connection.';
       setJoinStatus(msg, true);
@@ -827,16 +930,27 @@
       return false;
     }
 
+    const optKey = opts && typeof opts.adminKey === 'string' ? opts.adminKey.trim() : '';
+    const matchingPendingKey =
+      state.pendingAdminKey && (!state.pendingAdminMatchId || state.pendingAdminMatchId === matchId)
+        ? state.pendingAdminKey
+        : '';
+    const adminKey = optKey || matchingPendingKey;
+    const role = adminKey ? 'admin' : normalizePublicClientRole(joinRole);
+
     if (state.active || state.peer) {
       leaveSession({ silent: true });
     }
 
     const hostPeerId = matchIdToPeerId(matchId);
-    const role = normalizeClientRole(joinRole);
     state.connecting = true;
     state.matchId = matchId;
     state.role = role;
     state.isHost = false;
+    if (adminKey) {
+      state.pendingAdminKey = adminKey;
+      state.pendingAdminMatchId = matchId;
+    }
     setBusyButtons(true, 'join');
     setJoinStatus(`Connecting to ${matchId} as ${roleLabel(role)}…`, false);
 
@@ -890,12 +1004,23 @@
         clearJoinTimeout();
         state.connecting = false;
         state.active = true;
+        state.pendingAdminKey = '';
+        state.pendingAdminMatchId = '';
+        setJoinAdminInviteUi(false);
         setBusyButtons(false, 'join');
         setJoinStatus(HOST_DEFAULT_JOIN_NOTE, false);
-        safeSend(conn, { type: 'HELLO', role });
+        if (adminKey) {
+          safeSend(conn, { type: 'HELLO', role: 'admin', adminKey });
+        } else {
+          safeSend(conn, { type: 'HELLO', role });
+        }
         renderSessionUI();
         if (typeof callbacks.onSessionChange === 'function') callbacks.onSessionChange();
-        toast(`Joined ${matchId} as ${roleLabel(role)}`, 'success');
+        if (adminKey) {
+          toast(`Connected to ${matchId} — verifying Co-Admin invite key…`);
+        } else {
+          toast(`Joined ${matchId} as ${roleLabel(role)}`, 'success');
+        }
       };
 
       if (conn.open) {
@@ -985,11 +1110,15 @@
     state.isHost = false;
     state.connecting = false;
     state.matchId = '';
+    state.adminToken = '';
+    state.pendingAdminKey = '';
+    state.pendingAdminMatchId = '';
     state.participants = [];
     state.applyingRemote = false;
 
     setBusyButtons(false, 'host');
     setBusyButtons(false, 'join');
+    setJoinAdminInviteUi(false);
     setJoinStatus(HOST_DEFAULT_JOIN_NOTE, false);
     renderSessionUI();
 
@@ -1131,6 +1260,7 @@
     // Modal views
     if (el.sessionSetupView) el.sessionSetupView.hidden = active;
     if (el.sessionActiveView) el.sessionActiveView.hidden = !active;
+    if (el.adminInviteRow) el.adminInviteRow.hidden = !(active && state.isHost);
     if (active) {
       if (el.activeModalMatchId) el.activeModalMatchId.textContent = state.matchId;
       if (el.activeModalRole) {
@@ -1165,7 +1295,14 @@
       el.sessionModeTabs.addEventListener('click', (e) => {
         const btn = e.target.closest('.seg-btn');
         if (!btn) return;
-        switchModalTab(btn.dataset.stab);
+        const nextTab = btn.dataset.stab;
+        if (nextTab !== 'join' && state.pendingAdminKey) {
+          state.pendingAdminKey = '';
+          state.pendingAdminMatchId = '';
+          setJoinAdminInviteUi(false);
+          setJoinStatus(HOST_DEFAULT_JOIN_NOTE, false);
+        }
+        switchModalTab(nextTab);
       });
     }
     if (el.regenMatchIdBtn && el.hostMatchIdInput) {
@@ -1180,7 +1317,14 @@
     }
     if (el.joinMatchIdInput) {
       el.joinMatchIdInput.addEventListener('input', () => {
-        el.joinMatchIdInput.value = normalizeMatchId(el.joinMatchIdInput.value);
+        const norm = normalizeMatchId(el.joinMatchIdInput.value);
+        el.joinMatchIdInput.value = norm;
+        if (state.pendingAdminKey && norm !== state.pendingAdminMatchId) {
+          state.pendingAdminKey = '';
+          state.pendingAdminMatchId = '';
+          setJoinAdminInviteUi(false);
+          setJoinStatus(HOST_DEFAULT_JOIN_NOTE, false);
+        }
       });
     }
     if (el.sessionCancelHostBtn) {
@@ -1218,6 +1362,10 @@
         btn.addEventListener('click', () => {
           if (!state.matchId) return;
           const r = btn.dataset.inviteRole || 'spectator';
+          if (r === 'admin' && !state.isHost) {
+            toast('Only the Host can copy the Co-Admin link.', 'error');
+            return;
+          }
           const url = buildInviteUrl(state.matchId, r);
           copyLink(url, `Copied ${roleLabel(r)} invite link!`);
         });
@@ -1251,11 +1399,42 @@
     if (!normMatch || normMatch.length < 3) return;
 
     const rawRole = (params.get('role') || '').toLowerCase().trim();
-    const role = VALID_CLIENT_ROLES.includes(rawRole) ? rawRole : 'radiant';
+    const rawKey = (params.get('key') || '').trim();
 
     if (el.joinMatchIdInput) el.joinMatchIdInput.value = normMatch;
+
+    if (rawRole === 'admin' && rawKey) {
+      state.pendingAdminKey = rawKey;
+      state.pendingAdminMatchId = normMatch;
+      setJoinAdminInviteUi(true);
+      setJoinStatus(
+        `Secret Co-Admin invite detected for Match ${normMatch}. Click Join Session to connect!`,
+        false
+      );
+      openModal('join');
+      return;
+    }
+
+    state.pendingAdminKey = '';
+    state.pendingAdminMatchId = '';
+    setJoinAdminInviteUi(false);
+
+    if (rawRole === 'admin' && !rawKey) {
+      if (el.joinRoleSelect) el.joinRoleSelect.value = 'spectator';
+      setJoinStatus(
+        'Co-Admin requires a secret invite link — defaulting to Spectator.',
+        false
+      );
+      openModal('join');
+      return;
+    }
+
+    const role = PUBLIC_CLIENT_ROLES.includes(rawRole) ? rawRole : 'radiant';
     if (el.joinRoleSelect) el.joinRoleSelect.value = role;
-    setJoinStatus(`Invite detected for Match ${normMatch} (${roleLabel(role)}). Click Join Session to connect!`, false);
+    setJoinStatus(
+      `Invite detected for Match ${normMatch} (${roleLabel(role)}). Click Join Session to connect!`,
+      false
+    );
     openModal('join');
   }
 
@@ -1286,6 +1465,7 @@
     roleLabel,
     roleShort,
     roleCanControlAdmin,
+    roleCanToggleTimer,
     roleCanActForTeam,
     roleCaptainTeam,
 
