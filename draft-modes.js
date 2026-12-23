@@ -395,6 +395,8 @@
     isCM: false,
     activeSeries: null,
     running: false,
+    paused: false,
+    pausedBy: '',
     intervalId: null,
     customBids: { radiant: '', dire: '' },
   };
@@ -473,13 +475,64 @@
     timer.running = false;
   }
 
+  function clearPauseState() {
+    timer.paused = false;
+    timer.pausedBy = '';
+  }
+
+  function renderPauseOverlay() {
+    const overlay = document.getElementById('draftPauseOverlay');
+    if (!overlay) return;
+    const show = Boolean(timer.paused);
+    overlay.hidden = !show;
+    if (!show) return;
+
+    const disp = getTimerDisplayState();
+    const byEl = document.getElementById('pauseOverlayBy');
+    if (byEl) {
+      const who = String(timer.pausedBy || '').trim();
+      byEl.textContent = who ? `Paused by ${who}` : 'Draft paused';
+    }
+
+    const modeEl = document.getElementById('pauseOverlayMode');
+    if (modeEl) {
+      modeEl.hidden = !disp.useReserve;
+      modeEl.textContent = 'RESERVE';
+    }
+
+    const clockEl = document.getElementById('pauseOverlayClock');
+    if (clockEl) {
+      clockEl.textContent = disp.text;
+    }
+
+    const isSpectator =
+      typeof window !== 'undefined' &&
+      window.LIVE_SESSION &&
+      typeof window.LIVE_SESSION.isActive === 'function' &&
+      window.LIVE_SESSION.isActive() &&
+      typeof window.LIVE_SESSION.isSpectator === 'function' &&
+      window.LIVE_SESSION.isSpectator();
+
+    const resumeBtn = document.getElementById('pauseResumeBtn');
+    if (resumeBtn) {
+      resumeBtn.hidden = Boolean(isSpectator);
+    }
+
+    const specHint = document.getElementById('pauseSpectatorHint');
+    if (specHint) {
+      specHint.hidden = !isSpectator;
+    }
+  }
+
   function stopTimer() {
     clearTimerInterval();
+    clearPauseState();
     timer.contextKey = '';
     timer.inReserve = false;
     timer.actingTeam = null;
     timer.isCM = false;
     timer.activeSeries = null;
+    renderPauseOverlay();
   }
 
   function getTimerMeta(series) {
@@ -513,7 +566,10 @@
 
   function updateTimerDomOnly() {
     const stage = document.getElementById('draftStage');
-    if (!stage) return;
+    if (!stage) {
+      renderPauseOverlay();
+      return;
+    }
     const nodes = stage.querySelectorAll('.draft-timer');
     const disp = getTimerDisplayState();
 
@@ -555,6 +611,8 @@
     if (toggleBtn) {
       toggleBtn.textContent = timer.running ? 'Pause' : 'Start';
     }
+
+    renderPauseOverlay();
   }
 
   function startTimerInterval() {
@@ -584,6 +642,7 @@
     }
 
     timer.running = true;
+    clearPauseState();
     timer.intervalId = setInterval(() => {
       if (timer.isCM && timer.actingTeam) {
         if (!timer.inReserve && timer.remaining > 0) {
@@ -623,6 +682,7 @@
     if (meta.key === timer.contextKey) return;
 
     clearTimerInterval();
+    clearPauseState();
     timer.contextKey = meta.key;
     timer.remaining = meta.defaultSec;
     timer.inReserve = false;
@@ -635,6 +695,8 @@
 
     if (!isRemoteClient && meta.active && meta.autoStart && meta.defaultSec > 0) {
       startTimerInterval();
+    } else {
+      renderPauseOverlay();
     }
   }
 
@@ -652,6 +714,8 @@
       actingTeam: timer.actingTeam,
       reserve,
       running: timer.running,
+      paused: Boolean(timer.paused),
+      pausedBy: timer.pausedBy || '',
       endsAt: timer.running ? Date.now() + activeLeft * 1000 : null,
     };
   }
@@ -676,6 +740,8 @@
     }
 
     timer.inReserve = Boolean(timer.isCM && snap.inReserve);
+    timer.paused = Boolean(snap.paused && !snap.running);
+    timer.pausedBy = timer.paused && typeof snap.pausedBy === 'string' ? snap.pausedBy : '';
 
     if (snap.running && Number.isFinite(Number(snap.endsAt))) {
       const left = Math.max(0, Math.ceil((Number(snap.endsAt) - Date.now()) / 1000));
@@ -711,7 +777,7 @@
     return false;
   }
 
-  function toggleTimer(series) {
+  function toggleTimer(series, actorLabel) {
     const meta = getTimerMeta(series);
     if (!meta.active) return;
 
@@ -727,11 +793,14 @@
 
     if (timer.running) {
       clearTimerInterval();
+      timer.paused = true;
+      timer.pausedBy = actorLabel || 'Draft paused';
       if (isCMMode) {
         ensureCM(series).timerEnabled = false;
       }
       updateTimerDomOnly();
     } else {
+      clearPauseState();
       if (isCMMode && timer.actingTeam) {
         if (timer.remaining <= 0 || timer.inReserve) {
           if (getReserveVal(timer.actingTeam) <= 0) {
@@ -753,6 +822,7 @@
   function resetTimer(series) {
     const meta = getTimerMeta(series);
     clearTimerInterval();
+    clearPauseState();
     bindTimerSeriesMeta(series);
     timer.contextKey = meta.key;
     timer.remaining = meta.defaultSec;
@@ -783,6 +853,7 @@
 
   function resetForNextGame(series) {
     clearTimerInterval();
+    clearPauseState();
     timer.contextKey = '';
     timer.inReserve = false;
     timer.reserve = {
@@ -790,6 +861,7 @@
       dire: CM_DEFAULT_RESERVE_SEC,
     };
     timer.customBids = { radiant: '', dire: '' };
+    renderPauseOverlay();
 
     if (series.cm) {
       series.cm.steps = [];
@@ -848,6 +920,13 @@
   function handlePoolHeroClick(heroId, series, computed, ctx) {
     const mode = normalizeDraftMode(series.draftMode);
     if (mode === 'general') return false;
+
+    if (timer.paused) {
+      if (ctx && typeof ctx.showToast === 'function') {
+        ctx.showToast('Draft is paused — resume to continue.', 'info');
+      }
+      return true;
+    }
 
     const hero = ctx.heroMap.get(heroId);
     if (!hero) return true;
@@ -1004,7 +1083,8 @@
       return true;
     }
     if (action === 'timer_toggle') {
-      toggleTimer(series);
+      const actorLabel = getRoleActorLabel(series, opts.byRole) || opts.actorLabel || 'Host';
+      toggleTimer(series, actorLabel);
       notifyTimerToggle(series, ctx, opts);
       if (ctx.onTimerSync) ctx.onTimerSync();
       ctx.saveState();
@@ -1057,12 +1137,14 @@
         dire: CM_DEFAULT_RESERVE_SEC,
       };
       clearTimerInterval();
+      clearPauseState();
       timer.contextKey = '';
       timer.inReserve = false;
       timer.reserve = {
         radiant: CM_DEFAULT_RESERVE_SEC,
         dire: CM_DEFAULT_RESERVE_SEC,
       };
+      renderPauseOverlay();
       ctx.saveState();
       ctx.renderAll();
       ctx.showToast('Reset draft steps for this game');
@@ -1074,7 +1156,8 @@
   function runAuctionAction(action, heroId, payload, series, ctx, opts = {}) {
     const auc = ensureAuction(series);
     if (action === 'timer_toggle') {
-      toggleTimer(series);
+      const actorLabel = getRoleActorLabel(series, opts.byRole) || opts.actorLabel || 'Host';
+      toggleTimer(series, actorLabel);
       notifyTimerToggle(series, ctx, opts);
       if (ctx.onTimerSync) ctx.onTimerSync();
       ctx.saveState();
@@ -1190,7 +1273,9 @@
       auc.leadingTeam = null;
       timer.customBids = { radiant: '', dire: '' };
       clearTimerInterval();
+      clearPauseState();
       timer.contextKey = '';
+      renderPauseOverlay();
       ctx.saveState();
       ctx.renderAll();
       ctx.showToast('Reset auction for this game');
@@ -1293,7 +1378,9 @@
 
     if (mode === 'general') {
       clearTimerInterval();
+      clearPauseState();
       timer.contextKey = '';
+      renderPauseOverlay();
       container.hidden = true;
       container.innerHTML = '';
       return;
@@ -1960,6 +2047,7 @@
     resetForSeriesReset,
     onHeroUnlocked,
     stopTimer,
+    isPaused: () => Boolean(timer.paused),
     syncTimerContext,
     getTimerSnapshot,
     applyRemoteTimerSnapshot,
