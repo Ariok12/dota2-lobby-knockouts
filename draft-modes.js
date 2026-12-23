@@ -1,0 +1,1465 @@
+/* =========================================================================
+ * Dota 2 Lobby — Draft Modes Engine (draft-modes.js)
+ * Implements Captain's Mode (current Patch 7.40+ 24-step format),
+ * Reverse Captain's Mode, and Auction Mode.
+ * Exports window.DRAFT_MODES for clean integration with app.js.
+ * ========================================================================= */
+(() => {
+  'use strict';
+
+  const MODES = ['general', 'captains', 'reverse_captains', 'auction'];
+
+  const MODE_META = {
+    general: {
+      label: 'General',
+      short: 'General',
+      desc: 'Click any hero portrait to apply the selected action.',
+    },
+    captains: {
+      label: "Captain's Mode",
+      short: 'CM',
+      desc: 'Click any remaining hero to lock the active ban or pick turn (24-step Dota 2 format).',
+    },
+    reverse_captains: {
+      label: "Reverse Captain's Mode",
+      short: 'Reverse CM',
+      desc: 'Bans remove heroes normally. Picks draft the hero FOR the opposing team!',
+    },
+    auction: {
+      label: 'Auction Mode',
+      short: 'Auction',
+      desc: 'Click any remaining hero to nominate it on the auction block (or ban if Pre-Ban Mode is ON).',
+    },
+  };
+
+  // Exact current Dota 2 (Patch 7.40+) 24-step Captain's Mode sequence.
+  // FP = firstPick team, SP = secondPick team.
+  // Bans:  3-2-2 for FP (7) & 4-1-2 for SP (7) = 14 bans.
+  // Picks: 1-3-1 for FP (5) & 1-3-1 for SP (5) = 10 picks (24 steps total).
+  const CM_TEMPLATE = [
+    // Phase 1 Bans (7 bans, 15s default timer): FP, FP, SP, SP, FP, SP, SP
+    { phase: 1, phaseLabel: 'Phase 1 Bans', action: 'ban', pickOrder: 'FP', defaultTimer: 15 },
+    { phase: 1, phaseLabel: 'Phase 1 Bans', action: 'ban', pickOrder: 'FP', defaultTimer: 15 },
+    { phase: 1, phaseLabel: 'Phase 1 Bans', action: 'ban', pickOrder: 'SP', defaultTimer: 15 },
+    { phase: 1, phaseLabel: 'Phase 1 Bans', action: 'ban', pickOrder: 'SP', defaultTimer: 15 },
+    { phase: 1, phaseLabel: 'Phase 1 Bans', action: 'ban', pickOrder: 'FP', defaultTimer: 15 },
+    { phase: 1, phaseLabel: 'Phase 1 Bans', action: 'ban', pickOrder: 'SP', defaultTimer: 15 },
+    { phase: 1, phaseLabel: 'Phase 1 Bans', action: 'ban', pickOrder: 'SP', defaultTimer: 15 },
+
+    // Phase 1 Picks (2 picks, 30s default timer): FP, SP
+    { phase: 1, phaseLabel: 'Phase 1 Picks', action: 'pick', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 1, phaseLabel: 'Phase 1 Picks', action: 'pick', pickOrder: 'SP', defaultTimer: 30 },
+
+    // Phase 2 Bans (3 bans, 30s default timer): FP, FP, SP
+    { phase: 2, phaseLabel: 'Phase 2 Bans', action: 'ban', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 2, phaseLabel: 'Phase 2 Bans', action: 'ban', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 2, phaseLabel: 'Phase 2 Bans', action: 'ban', pickOrder: 'SP', defaultTimer: 30 },
+
+    // Phase 2 Picks (6 picks, 30s default timer): SP, FP, FP, SP, SP, FP
+    { phase: 2, phaseLabel: 'Phase 2 Picks', action: 'pick', pickOrder: 'SP', defaultTimer: 30 },
+    { phase: 2, phaseLabel: 'Phase 2 Picks', action: 'pick', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 2, phaseLabel: 'Phase 2 Picks', action: 'pick', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 2, phaseLabel: 'Phase 2 Picks', action: 'pick', pickOrder: 'SP', defaultTimer: 30 },
+    { phase: 2, phaseLabel: 'Phase 2 Picks', action: 'pick', pickOrder: 'SP', defaultTimer: 30 },
+    { phase: 2, phaseLabel: 'Phase 2 Picks', action: 'pick', pickOrder: 'FP', defaultTimer: 30 },
+
+    // Phase 3 Bans (4 bans, 30s default timer): FP, SP, FP, SP
+    { phase: 3, phaseLabel: 'Phase 3 Bans', action: 'ban', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 3, phaseLabel: 'Phase 3 Bans', action: 'ban', pickOrder: 'SP', defaultTimer: 30 },
+    { phase: 3, phaseLabel: 'Phase 3 Bans', action: 'ban', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 3, phaseLabel: 'Phase 3 Bans', action: 'ban', pickOrder: 'SP', defaultTimer: 30 },
+
+    // Phase 3 Picks (2 picks, 30s default timer): FP, SP
+    { phase: 3, phaseLabel: 'Phase 3 Picks', action: 'pick', pickOrder: 'FP', defaultTimer: 30 },
+    { phase: 3, phaseLabel: 'Phase 3 Picks', action: 'pick', pickOrder: 'SP', defaultTimer: 30 },
+  ];
+
+  // -------------------------------------------------------------------------
+  // Pure Helpers
+  // -------------------------------------------------------------------------
+
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function otherTeam(team) {
+    return team === 'radiant' ? 'dire' : 'radiant';
+  }
+
+  function teamLabel(series, team) {
+    return team === 'radiant' ? series.teamA : series.teamB;
+  }
+
+  function shortHeroName(name) {
+    const s = String(name || '');
+    if (s.length <= 13) return s;
+    const parts = s.split(' ');
+    if (parts.length >= 2 && parts[0].length <= 10) {
+      return parts[0];
+    }
+    return s.slice(0, 12) + '…';
+  }
+
+  function formatGold(amount) {
+    const n = Math.max(0, Math.round(Number(amount) || 0));
+    return `${n}g`;
+  }
+
+  function formatTimer(sec) {
+    const s = Math.max(0, Math.ceil(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return m > 0 ? `${m}:${String(rem).padStart(2, '0')}` : `${rem}s`;
+  }
+
+  function clampInt(val, min, max, fallback) {
+    const n = Math.floor(Number(val));
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function normalizeHeroAttr(attr) {
+    return attr === 'all' ? 'uni' : attr;
+  }
+
+  function getAttrShort(attr) {
+    const k = normalizeHeroAttr(attr);
+    return k === 'str' ? 'STR' : k === 'agi' ? 'AGI' : k === 'int' ? 'INT' : 'UNI';
+  }
+
+  function getInitials(name) {
+    if (!name) return '?';
+    const cleaned = String(name).replace(/[^a-zA-Z0-9\s-]/g, '').trim();
+    const parts = cleaned.split(/[\s-]+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return cleaned.slice(0, 2).toUpperCase() || '?';
+  }
+
+  // -------------------------------------------------------------------------
+  // State Defaults & Normalization
+  // -------------------------------------------------------------------------
+
+  function normalizeDraftMode(mode) {
+    return MODES.includes(mode) ? mode : 'general';
+  }
+
+  function createDefaultCM() {
+    return {
+      firstPick: 'radiant',
+      steps: [],
+      timerSec: 30,
+      timerEnabled: false,
+    };
+  }
+
+  function createDefaultAuction() {
+    return {
+      budget: 1000,
+      minIncrement: 25,
+      maxPerTeam: 5,
+      timerSec: 12,
+      timerEnabled: true,
+      activeHeroId: null,
+      currentBid: 0,
+      leadingTeam: null,
+      sold: [],
+      preBanMode: false,
+    };
+  }
+
+  function normalizeCM(raw, heroMap) {
+    const def = createDefaultCM();
+    if (!raw || typeof raw !== 'object') return def;
+
+    const firstPick = raw.firstPick === 'dire' ? 'dire' : 'radiant';
+    const timerSec = clampInt(raw.timerSec, 5, 180, def.timerSec);
+    const timerEnabled = raw.timerEnabled === true;
+
+    const steps = [];
+    const seenHeroes = new Set();
+    if (Array.isArray(raw.steps)) {
+      for (const item of raw.steps) {
+        if (!item || typeof item !== 'object') continue;
+        if (steps.length >= CM_TEMPLATE.length) break;
+        const heroId = Number(item.heroId);
+        if (heroMap && !heroMap.has(heroId)) continue;
+        if (seenHeroes.has(heroId)) continue;
+        const action = item.action === 'pick' ? 'pick' : 'ban';
+        const actingTeam = item.actingTeam === 'dire' ? 'dire' : 'radiant';
+        const targetTeam = item.targetTeam === 'dire' ? 'dire' : 'radiant';
+        seenHeroes.add(heroId);
+        steps.push({
+          stepIndex: steps.length,
+          heroId,
+          action,
+          actingTeam,
+          targetTeam,
+        });
+      }
+    }
+
+    return { firstPick, steps, timerSec, timerEnabled };
+  }
+
+  function normalizeAuction(raw, heroMap) {
+    const def = createDefaultAuction();
+    if (!raw || typeof raw !== 'object') return def;
+
+    const budget = clampInt(raw.budget, 50, 100000, def.budget);
+    const minIncrement = clampInt(raw.minIncrement, 1, 10000, def.minIncrement);
+    const maxPerTeam = clampInt(raw.maxPerTeam, 1, 10, def.maxPerTeam);
+    const timerSec = clampInt(raw.timerSec, 3, 180, def.timerSec);
+    const timerEnabled = raw.timerEnabled !== false;
+    const preBanMode = raw.preBanMode === true;
+
+    let activeHeroId = null;
+    if (raw.activeHeroId !== null && raw.activeHeroId !== undefined) {
+      const candidate = Number(raw.activeHeroId);
+      if (Number.isFinite(candidate) && (!heroMap || heroMap.has(candidate))) {
+        activeHeroId = candidate;
+      }
+    }
+
+    const currentBid = activeHeroId !== null ? clampInt(raw.currentBid, 0, 1000000, 0) : 0;
+    const leadingTeam =
+      activeHeroId !== null && (raw.leadingTeam === 'radiant' || raw.leadingTeam === 'dire')
+        ? raw.leadingTeam
+        : null;
+
+    const sold = [];
+    const seen = new Set();
+    if (Array.isArray(raw.sold)) {
+      for (const item of raw.sold) {
+        if (!item || typeof item !== 'object') continue;
+        const heroId = Number(item.heroId);
+        if (!Number.isFinite(heroId)) continue;
+        if (heroMap && !heroMap.has(heroId)) continue;
+        if (seen.has(heroId)) continue;
+        const team = item.team === 'dire' ? 'dire' : 'radiant';
+        const price = clampInt(item.price, 0, 1000000, 0);
+        seen.add(heroId);
+        sold.push({ heroId, team, price });
+      }
+    }
+
+    return {
+      budget,
+      minIncrement,
+      maxPerTeam,
+      timerSec,
+      timerEnabled,
+      activeHeroId,
+      currentBid,
+      leadingTeam,
+      sold,
+      preBanMode,
+    };
+  }
+
+  function ensureCM(series) {
+    if (!series.cm || typeof series.cm !== 'object') {
+      series.cm = createDefaultCM();
+    }
+    if (!Array.isArray(series.cm.steps)) series.cm.steps = [];
+    if (series.cm.firstPick !== 'dire') series.cm.firstPick = 'radiant';
+    return series.cm;
+  }
+
+  function ensureAuction(series) {
+    if (!series.auction || typeof series.auction !== 'object') {
+      series.auction = createDefaultAuction();
+    }
+    if (!Array.isArray(series.auction.sold)) series.auction.sold = [];
+    return series.auction;
+  }
+
+  // -------------------------------------------------------------------------
+  // CM / RCM Sequence Logic
+  // -------------------------------------------------------------------------
+
+  function getCMSequence(firstPick = 'radiant', draftMode = 'captains') {
+    const fp = firstPick === 'dire' ? 'dire' : 'radiant';
+    const sp = otherTeam(fp);
+    const isRcm = draftMode === 'reverse_captains';
+
+    return CM_TEMPLATE.map((tpl, stepIndex) => {
+      const actingTeam = tpl.pickOrder === 'FP' ? fp : sp;
+      const targetTeam =
+        tpl.action === 'pick' && isRcm ? otherTeam(actingTeam) : actingTeam;
+      return {
+        stepIndex,
+        phase: tpl.phase,
+        phaseLabel: tpl.phaseLabel,
+        action: tpl.action,
+        actingTeam,
+        targetTeam,
+        defaultTimer: tpl.defaultTimer,
+      };
+    });
+  }
+
+  function getActiveCMStep(series) {
+    const cm = ensureCM(series);
+    const seq = getCMSequence(cm.firstPick, series.draftMode);
+    if (cm.steps.length >= seq.length) return null;
+    return seq[cm.steps.length];
+  }
+
+  function getCMDefaultTimer(step) {
+    if (!step) return 0;
+    return step.defaultTimer || (step.phase === 1 && step.action === 'ban' ? 15 : 30);
+  }
+
+  // -------------------------------------------------------------------------
+  // Auction Logic
+  // -------------------------------------------------------------------------
+
+  function getTeamAuctionStats(series, team) {
+    const auc = ensureAuction(series);
+    const items = auc.sold.filter((s) => s.team === team);
+    const spent = items.reduce((sum, s) => sum + (Number(s.price) || 0), 0);
+    const remaining = auc.budget - spent;
+    const count = items.length;
+    const slotsLeftAfterThis = Math.max(0, auc.maxPerTeam - count - 1);
+    const maxSafeBid = Math.max(0, remaining - slotsLeftAfterThis * auc.minIncrement);
+    const spentPct = auc.budget > 0 ? Math.min(100, Math.max(0, (spent / auc.budget) * 100)) : 0;
+    const isFull = count >= auc.maxPerTeam;
+
+    return {
+      items,
+      spent,
+      remaining,
+      count,
+      maxPerTeam: auc.maxPerTeam,
+      maxSafeBid,
+      spentPct,
+      isFull,
+    };
+  }
+
+  function getAuctionBidIncrements(series) {
+    const inc = Math.max(1, Number(ensureAuction(series).minIncrement) || 25);
+    return [inc, inc * 2, inc * 4];
+  }
+
+  // -------------------------------------------------------------------------
+  // Live Turn / Bid Countdown Timer (singleton interval, clean teardown)
+  // -------------------------------------------------------------------------
+
+  const timer = {
+    contextKey: '',
+    remaining: 30,
+    running: false,
+    intervalId: null,
+    customBids: { radiant: '', dire: '' },
+  };
+
+  function clearTimerInterval() {
+    if (timer.intervalId !== null) {
+      clearInterval(timer.intervalId);
+      timer.intervalId = null;
+    }
+    timer.running = false;
+  }
+
+  function stopTimer() {
+    clearTimerInterval();
+    timer.contextKey = '';
+  }
+
+  function getTimerMeta(series) {
+    const mode = normalizeDraftMode(series.draftMode);
+    if (mode === 'captains' || mode === 'reverse_captains') {
+      const step = getActiveCMStep(series);
+      if (!step) {
+        return { key: `${series.id}:${mode}:done`, defaultSec: 0, autoStart: false, active: false };
+      }
+      return {
+        key: `${series.id}:${mode}:step:${step.stepIndex}:${series.cm.firstPick}`,
+        defaultSec: getCMDefaultTimer(step),
+        autoStart: Boolean(series.cm.timerEnabled),
+        active: true,
+      };
+    }
+    if (mode === 'auction') {
+      const auc = ensureAuction(series);
+      if (auc.activeHeroId === null) {
+        return { key: `${series.id}:auction:idle`, defaultSec: auc.timerSec, autoStart: false, active: false };
+      }
+      return {
+        key: `${series.id}:auction:hero:${auc.activeHeroId}`,
+        defaultSec: clampInt(auc.timerSec, 3, 180, 12),
+        autoStart: Boolean(auc.timerEnabled),
+        active: true,
+      };
+    }
+    return { key: `${series.id}:general`, defaultSec: 0, autoStart: false, active: false };
+  }
+
+  function updateTimerDomOnly() {
+    const stage = document.getElementById('draftStage');
+    if (!stage) return;
+    const nodes = stage.querySelectorAll('.draft-timer');
+    const text = formatTimer(timer.remaining);
+    const isWarn = timer.remaining > 0 && timer.remaining <= 5;
+    const isZero = timer.remaining <= 0;
+
+    nodes.forEach((node) => {
+      const valEl = node.querySelector('.draft-timer-value');
+      if (valEl) valEl.textContent = text;
+      else node.textContent = text;
+      node.classList.toggle('is-warning', isWarn);
+      node.classList.toggle('is-expired', isZero);
+      node.classList.toggle('is-running', timer.running);
+      node.classList.toggle('is-paused', !timer.running && !isZero);
+    });
+
+    const toggleBtn = stage.querySelector('[data-action="timer-toggle"]');
+    if (toggleBtn) {
+      toggleBtn.textContent = timer.running ? 'Pause' : 'Start';
+    }
+  }
+
+  function startTimerInterval() {
+    if (timer.intervalId !== null) clearInterval(timer.intervalId);
+    if (timer.remaining <= 0) {
+      timer.running = false;
+      updateTimerDomOnly();
+      return;
+    }
+    timer.running = true;
+    timer.intervalId = setInterval(() => {
+      timer.remaining = Math.max(0, timer.remaining - 1);
+      updateTimerDomOnly();
+      if (timer.remaining <= 0) {
+        clearTimerInterval();
+        updateTimerDomOnly();
+      }
+    }, 1000);
+    updateTimerDomOnly();
+  }
+
+  function syncTimerContext(series) {
+    const meta = getTimerMeta(series);
+    if (meta.key === timer.contextKey) return;
+
+    clearTimerInterval();
+    timer.contextKey = meta.key;
+    timer.remaining = meta.defaultSec;
+
+    if (meta.active && meta.autoStart && meta.defaultSec > 0) {
+      startTimerInterval();
+    }
+  }
+
+  function toggleTimer(series) {
+    const meta = getTimerMeta(series);
+    if (!meta.active) return;
+
+    if (timer.contextKey !== meta.key) {
+      timer.contextKey = meta.key;
+      timer.remaining = meta.defaultSec;
+    }
+
+    if (timer.running) {
+      clearTimerInterval();
+      if (series.draftMode === 'captains' || series.draftMode === 'reverse_captains') {
+        ensureCM(series).timerEnabled = false;
+      }
+      updateTimerDomOnly();
+    } else {
+      if (timer.remaining <= 0) timer.remaining = meta.defaultSec;
+      if (series.draftMode === 'captains' || series.draftMode === 'reverse_captains') {
+        ensureCM(series).timerEnabled = true;
+      }
+      startTimerInterval();
+    }
+  }
+
+  function resetTimer(series) {
+    const meta = getTimerMeta(series);
+    clearTimerInterval();
+    timer.contextKey = meta.key;
+    timer.remaining = meta.defaultSec;
+    updateTimerDomOnly();
+  }
+
+  window.addEventListener('beforeunload', clearTimerInterval);
+
+  // -------------------------------------------------------------------------
+  // Lifecycle Hooks for app.js
+  // -------------------------------------------------------------------------
+
+  function resetForNextGame(series) {
+    clearTimerInterval();
+    timer.contextKey = '';
+    timer.customBids = { radiant: '', dire: '' };
+
+    if (series.cm) {
+      series.cm.steps = [];
+    }
+    if (series.auction) {
+      series.auction.activeHeroId = null;
+      series.auction.currentBid = 0;
+      series.auction.leadingTeam = null;
+      series.auction.sold = [];
+    }
+  }
+
+  function resetForSeriesReset(series) {
+    resetForNextGame(series);
+  }
+
+  function onHeroUnlocked(series, heroId) {
+    const id = Number(heroId);
+    let changed = false;
+
+    if (series.auction) {
+      if (series.auction.activeHeroId === id) {
+        series.auction.activeHeroId = null;
+        series.auction.currentBid = 0;
+        series.auction.leadingTeam = null;
+        clearTimerInterval();
+        changed = true;
+      }
+      const prevLen = series.auction.sold.length;
+      series.auction.sold = series.auction.sold.filter((s) => Number(s.heroId) !== id);
+      if (series.auction.sold.length !== prevLen) changed = true;
+    }
+
+    if (series.cm && Array.isArray(series.cm.steps) && series.cm.steps.length > 0) {
+      const prevLen = series.cm.steps.length;
+      series.cm.steps = series.cm.steps
+        .filter((s) => Number(s.heroId) !== id)
+        .map((s, idx) => ({ ...s, stepIndex: idx }));
+      if (series.cm.steps.length !== prevLen) {
+        clearTimerInterval();
+        changed = true;
+      }
+    }
+
+    return changed;
+  }
+
+  // -------------------------------------------------------------------------
+  // Pool Hero Click Handling (CM / RCM / Auction)
+  // -------------------------------------------------------------------------
+
+  function handlePoolHeroClick(heroId, series, computed, ctx) {
+    const mode = normalizeDraftMode(series.draftMode);
+    if (mode === 'general') return false;
+
+    const hero = ctx.heroMap.get(heroId);
+    if (!hero) return true;
+
+    const st = computed.heroStates.get(heroId);
+    if (!st) return true;
+
+    // Locked from history or already marked in this game → open inspect modal
+    if (st.status !== 'available') {
+      ctx.openHeroModal(heroId);
+      return true;
+    }
+
+    if (mode === 'captains' || mode === 'reverse_captains') {
+      const cm = ensureCM(series);
+      const activeStep = getActiveCMStep(series);
+      if (!activeStep) {
+        ctx.showToast('All 24 draft steps complete! Click Finish Game to save.', 'info');
+        return true;
+      }
+
+      ctx.pushUndo(series);
+
+      cm.steps.push({
+        stepIndex: activeStep.stepIndex,
+        heroId: hero.id,
+        action: activeStep.action,
+        actingTeam: activeStep.actingTeam,
+        targetTeam: activeStep.targetTeam,
+      });
+
+      const isRcmPick = mode === 'reverse_captains' && activeStep.action === 'pick';
+      const status = activeStep.action === 'ban' ? 'ban' : activeStep.targetTeam;
+      const actingName = teamLabel(series, activeStep.actingTeam);
+      const targetName = teamLabel(series, activeStep.targetTeam);
+      const note = isRcmPick ? `Drafted by ${actingName}` : '';
+
+      series.currentMarks[hero.id] = {
+        status,
+        note,
+        ts: Date.now(),
+        gameNumber: series.currentGame,
+      };
+      if (series.manualUnlocks && series.manualUnlocks[hero.id]) {
+        delete series.manualUnlocks[hero.id];
+      }
+
+      ctx.saveState();
+      ctx.renderAll();
+
+      if (activeStep.action === 'ban') {
+        ctx.showToast(`${actingName} banned ${hero.name} (Step ${activeStep.stepIndex + 1}/24)`);
+      } else if (isRcmPick) {
+        ctx.showToast(
+          `${actingName} drafted ${hero.name} FOR ${targetName}! (Step ${activeStep.stepIndex + 1}/24)`,
+          'success'
+        );
+      } else {
+        ctx.showToast(`${actingName} picked ${hero.name} (Step ${activeStep.stepIndex + 1}/24)`, 'success');
+      }
+      return true;
+    }
+
+    if (mode === 'auction') {
+      const auc = ensureAuction(series);
+      if (auc.preBanMode) {
+        ctx.pushUndo(series);
+        series.currentMarks[hero.id] = {
+          status: 'ban',
+          note: 'Auction pre-ban',
+          ts: Date.now(),
+          gameNumber: series.currentGame,
+        };
+        if (series.manualUnlocks && series.manualUnlocks[hero.id]) {
+          delete series.manualUnlocks[hero.id];
+        }
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast(`Pre-banned ${hero.name}`);
+        return true;
+      }
+
+      // Nominate onto Auction Block
+      ctx.pushUndo(series);
+      auc.activeHeroId = hero.id;
+      auc.currentBid = 0;
+      auc.leadingTeam = null;
+      timer.customBids = { radiant: '', dire: '' };
+      clearTimerInterval();
+      timer.contextKey = '';
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast(`On the block: ${hero.name}!`);
+      return true;
+    }
+
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Action Dock Hint Rendering
+  // -------------------------------------------------------------------------
+
+  function renderDockHint(series, computed, els) {
+    const mode = normalizeDraftMode(series.draftMode);
+    const isGeneral = mode === 'general';
+
+    if (els.generalBrushWrap) els.generalBrushWrap.hidden = !isGeneral;
+    if (els.specialModeDockHint) els.specialModeDockHint.hidden = isGeneral;
+
+    if (isGeneral) return;
+
+    const meta = MODE_META[mode];
+    if (els.specialModePill) {
+      els.specialModePill.textContent = meta.label;
+      els.specialModePill.dataset.draftMode = mode;
+    }
+
+    if (els.specialModeDesc) {
+      if (mode === 'captains' || mode === 'reverse_captains') {
+        const step = getActiveCMStep(series);
+        if (!step) {
+          els.specialModeDesc.textContent =
+            'Draft complete (24/24)! Click Finish Game to save and advance.';
+        } else {
+          const actor = teamLabel(series, step.actingTeam);
+          const target = teamLabel(series, step.targetTeam);
+          if (step.action === 'ban') {
+            els.specialModeDesc.textContent = `Step ${step.stepIndex + 1}/24 — ${actor} to BAN a hero.`;
+          } else if (mode === 'reverse_captains') {
+            els.specialModeDesc.textContent = `Step ${step.stepIndex + 1}/24 — ${actor} picks FOR ${target}!`;
+          } else {
+            els.specialModeDesc.textContent = `Step ${step.stepIndex + 1}/24 — ${actor} to PICK a hero.`;
+          }
+        }
+      } else if (mode === 'auction') {
+        const auc = ensureAuction(series);
+        if (auc.preBanMode) {
+          els.specialModeDesc.textContent =
+            'Pre-Ban Mode ON — clicking any remaining hero bans it instantly.';
+        } else if (auc.activeHeroId !== null) {
+          els.specialModeDesc.textContent =
+            'Bidding live! Place bids below or click another hero to swap the block.';
+        } else {
+          els.specialModeDesc.textContent =
+            'Click any remaining hero (or press Random Hero) to start bidding.';
+        }
+      } else {
+        els.specialModeDesc.textContent = meta.desc;
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // HTML Renderers
+  // -------------------------------------------------------------------------
+
+  function renderStage(container, series, computed, helpers) {
+    if (!container) return;
+    const mode = normalizeDraftMode(series.draftMode);
+
+    if (mode === 'general') {
+      clearTimerInterval();
+      timer.contextKey = '';
+      container.hidden = true;
+      container.innerHTML = '';
+      return;
+    }
+
+    syncTimerContext(series);
+    container.hidden = false;
+
+    if (mode === 'captains' || mode === 'reverse_captains') {
+      container.innerHTML = renderCMStage(series, helpers);
+      updateTimerDomOnly();
+    } else if (mode === 'auction') {
+      container.innerHTML = renderAuctionStage(series, computed, helpers);
+      updateTimerDomOnly();
+    }
+  }
+
+  function renderCMStage(series, helpers) {
+    const cm = ensureCM(series);
+    const isRcm = series.draftMode === 'reverse_captains';
+    const seq = getCMSequence(cm.firstPick, series.draftMode);
+    const activeStep = seq[cm.steps.length] || null;
+    const recordedByIndex = new Map(cm.steps.map((s) => [s.stepIndex, s]));
+
+    // Phase pill & active turn banner
+    let phaseLabel = 'Draft Complete';
+    let turnClass = 'turn-done';
+    let turnText = 'All 24 steps complete — ready to Finish Game!';
+    let rcmTagHtml = '';
+
+    if (activeStep) {
+      phaseLabel = activeStep.phaseLabel;
+      turnClass = `turn-${activeStep.actingTeam}`;
+      const actingName = teamLabel(series, activeStep.actingTeam);
+      const targetName = teamLabel(series, activeStep.targetTeam);
+      const actionWord = activeStep.action === 'ban' ? 'BAN' : 'PICK';
+
+      if (isRcm && activeStep.action === 'pick') {
+        turnText = `${actingName} → PICK FOR ${targetName}`;
+        rcmTagHtml = `<span class="turn-rcm-tag">Reverse CM</span>`;
+      } else {
+        turnText = `${actingName} • ${actionWord}`;
+        if (isRcm) {
+          rcmTagHtml = `<span class="turn-rcm-tag">Reverse CM</span>`;
+        }
+      }
+    }
+
+    const stepBadge = activeStep
+      ? `Step ${activeStep.stepIndex + 1} / ${seq.length}`
+      : `${seq.length} / ${seq.length}`;
+
+    const timerWarn = timer.remaining > 0 && timer.remaining <= 5 ? ' is-warning' : '';
+    const timerZero = timer.remaining <= 0 ? ' is-expired' : '';
+    const timerStateCls = timer.running ? ' is-running' : ' is-paused';
+
+    // 24-step progress pips
+    const pipsHtml = seq
+      .map((s) => {
+        const done = recordedByIndex.has(s.stepIndex);
+        const active = activeStep && activeStep.stepIndex === s.stepIndex;
+        const pipClasses = [
+          'cm-step-pip',
+          `pip-${s.action}`,
+          `pip-${s.actingTeam}`,
+        ];
+        if (done) pipClasses.push('is-done');
+        if (active) pipClasses.push('is-active');
+        const tip = `Step ${s.stepIndex + 1}: ${teamLabel(series, s.actingTeam)} ${s.action.toUpperCase()}${
+          isRcm && s.action === 'pick' ? ` (for ${teamLabel(series, s.targetTeam)})` : ''
+        } • ${s.phaseLabel}`;
+        return `<span class="${pipClasses.join(' ')}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"></span>`;
+      })
+      .join('');
+
+    // Build per-team 5 pick slots & 7 ban slots
+    const buildTeamPanel = (team) => {
+      const name = teamLabel(series, team);
+      const isFP = cm.firstPick === team;
+      const pickSlotsDef = seq.filter((s) => s.action === 'pick' && s.targetTeam === team);
+      const banSlotsDef = seq.filter((s) => s.action === 'ban' && s.targetTeam === team);
+
+      const renderSlot = (slotDef, kind, idx) => {
+        const rec = recordedByIndex.get(slotDef.stepIndex);
+        const isActive = activeStep && activeStep.stepIndex === slotDef.stepIndex;
+        const slotCls = ['cm-slot', `slot-${kind}`];
+        if (rec) slotCls.push('is-filled');
+        if (isActive) slotCls.push('is-active-slot');
+
+        if (rec) {
+          const hero = helpers.heroMap.get(Number(rec.heroId));
+          if (hero) {
+            const attrKey = normalizeHeroAttr(hero.attr);
+            const initials = getInitials(hero.name);
+            const subTip =
+              isRcm && kind === 'pick'
+                ? `${hero.name} — Drafted by ${teamLabel(series, rec.actingTeam)}`
+                : `${hero.name} — Step ${slotDef.stepIndex + 1}`;
+            return `
+              <button type="button" class="${slotCls.join(' ')}" data-hero-id="${hero.id}" title="${escapeHtml(subTip)}">
+                <div class="cm-slot-media">
+                  <img class="cm-slot-img" src="${escapeHtml(hero.img)}" alt="${escapeHtml(hero.name)}" loading="lazy" />
+                  <div class="hero-monogram monogram-${attrKey}" hidden>${escapeHtml(initials)}</div>
+                </div>
+                <span class="cm-slot-name">${escapeHtml(shortHeroName(hero.name))}</span>
+                ${
+                  isRcm && kind === 'pick'
+                    ? `<span class="cm-slot-sub">by ${escapeHtml(teamLabel(series, rec.actingTeam).slice(0, 8))}</span>`
+                    : ''
+                }
+              </button>
+            `;
+          }
+        }
+
+        const label = kind === 'pick' ? `P${idx + 1}` : `B${idx + 1}`;
+        const activeHint = isActive
+          ? isRcm && kind === 'pick'
+            ? `${teamLabel(series, slotDef.actingTeam).slice(0, 7)}→`
+            : 'NOW'
+          : `#${slotDef.stepIndex + 1}`;
+        return `
+          <div class="${slotCls.join(' ')}" title="Step ${slotDef.stepIndex + 1}: ${escapeHtml(slotDef.phaseLabel)}">
+            <span class="cm-slot-empty-label">${label}</span>
+            <span class="cm-slot-empty-step">${escapeHtml(activeHint)}</span>
+          </div>
+        `;
+      };
+
+      const picksHtml = pickSlotsDef.map((d, i) => renderSlot(d, 'pick', i)).join('');
+      const bansHtml = banSlotsDef.map((d, i) => renderSlot(d, 'ban', i)).join('');
+      const filledPicks = pickSlotsDef.filter((d) => recordedByIndex.has(d.stepIndex)).length;
+      const filledBans = banSlotsDef.filter((d) => recordedByIndex.has(d.stepIndex)).length;
+
+      return `
+        <div class="cm-team-panel team-${team}">
+          <div class="cm-team-header">
+            <div class="cm-team-title-wrap">
+              <span class="cm-team-dot dot-${team}"></span>
+              <span class="cm-team-name">${escapeHtml(name)}</span>
+              <span class="cm-fp-badge">${isFP ? '1st Pick' : '2nd Pick'}</span>
+            </div>
+            <span class="cm-team-counts">${filledPicks}/5 Picks • ${filledBans}/7 Bans</span>
+          </div>
+          <div class="cm-row-label">Picks (5)</div>
+          <div class="cm-picks-row">${picksHtml}</div>
+          <div class="cm-row-label">Bans (7)</div>
+          <div class="cm-bans-row">${bansHtml}</div>
+        </div>
+      `;
+    };
+
+    const canSwap = cm.steps.length === 0;
+    const canUndoStep = cm.steps.length > 0;
+
+    return `
+      <div class="draft-stage-card cm-stage${isRcm ? ' is-rcm' : ''}">
+        <div class="draft-stage-top">
+          <div class="cm-status-cluster">
+            <span class="phase-pill">${escapeHtml(phaseLabel)} • ${escapeHtml(stepBadge)}</span>
+            <div class="turn-banner ${turnClass}">${escapeHtml(turnText)}</div>
+            ${rcmTagHtml}
+          </div>
+
+          <div class="stage-controls">
+            <div class="draft-timer${timerWarn}${timerZero}${timerStateCls}" title="Optional turn timer (Phase 1 bans: 15s, others: 30s)">
+              <span class="draft-timer-value">${escapeHtml(formatTimer(timer.remaining))}</span>
+              <button type="button" class="timer-btn" data-action="timer-toggle" ${activeStep ? '' : 'disabled'}>${timer.running ? 'Pause' : 'Start'}</button>
+              <button type="button" class="timer-btn" data-action="timer-reset" title="Reset turn timer" ${activeStep ? '' : 'disabled'}>↺</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="cm-undo-step" ${canUndoStep ? '' : 'disabled'}>↩ Undo Step</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="cm-swap-fp" ${canSwap ? '' : 'disabled'} title="${canSwap ? 'Swap Radiant/Dire first pick' : 'Can only swap before step 1'}">⇄ Swap First Pick</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" data-action="cm-reset-steps" ${canUndoStep ? '' : 'disabled'}>Reset Draft Steps</button>
+          </div>
+        </div>
+
+        <div class="cm-progress-bar" aria-label="24-step draft progress">${pipsHtml}</div>
+
+        <div class="cm-rosters">
+          ${buildTeamPanel('radiant')}
+          ${buildTeamPanel('dire')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAuctionStage(series, computed, helpers) {
+    const auc = ensureAuction(series);
+    const radStats = getTeamAuctionStats(series, 'radiant');
+    const direStats = getTeamAuctionStats(series, 'dire');
+    const increments = getAuctionBidIncrements(series);
+    const activeHero = auc.activeHeroId !== null ? helpers.heroMap.get(Number(auc.activeHeroId)) : null;
+
+    const buildTeamCard = (team, stats) => {
+      const name = teamLabel(series, team);
+      const isLeading = activeHero && auc.leadingTeam === team;
+      const rosterHtml =
+        stats.items.length === 0
+          ? `<div class="auction-roster-empty">No heroes bought yet.</div>`
+          : stats.items
+              .map((item) => {
+                const hero = helpers.heroMap.get(Number(item.heroId));
+                if (!hero) return '';
+                const attrKey = normalizeHeroAttr(hero.attr);
+                const initials = getInitials(hero.name);
+                return `
+                  <div class="auction-roster-chip" data-hero-id="${hero.id}">
+                    <img class="mini-icon" src="${escapeHtml(hero.icon)}" alt="" loading="lazy" />
+                    <span class="mini-icon-fallback monogram-${attrKey}" hidden>${escapeHtml(initials)}</span>
+                    <span class="auction-chip-name">${escapeHtml(hero.name)}</span>
+                    <span class="price-tag">${escapeHtml(formatGold(item.price))}</span>
+                    <button type="button" class="auction-refund-btn" data-action="auction-refund" data-hero-id="${hero.id}" title="Refund ${escapeHtml(hero.name)} (${escapeHtml(formatGold(item.price))}) back to pool" aria-label="Refund ${escapeHtml(hero.name)}">×</button>
+                  </div>
+                `;
+              })
+              .join('');
+
+      const budgetWarn =
+        stats.remaining < 0
+          ? `<span class="auction-warn-badge">Over Budget!</span>`
+          : stats.remaining === 0 && !stats.isFull
+          ? `<span class="auction-warn-badge">0g Left</span>`
+          : stats.isFull
+          ? `<span class="auction-full-badge">Full</span>`
+          : '';
+
+      return `
+        <div class="auction-team-card team-${team}${isLeading ? ' is-leading' : ''}">
+          <div class="auction-team-head">
+            <div class="auction-team-name-row">
+              <span class="cm-team-dot dot-${team}"></span>
+              <span class="auction-team-name">${escapeHtml(name)}</span>
+              ${budgetWarn}
+            </div>
+            <span class="auction-team-count">${stats.count} / ${stats.maxPerTeam}</span>
+          </div>
+          <div class="auction-budget-row">
+            <span class="budget-value">${escapeHtml(formatGold(stats.remaining))}</span>
+            <span class="budget-sub">of ${escapeHtml(formatGold(auc.budget))} • Safe max: ${escapeHtml(formatGold(stats.maxSafeBid))}</span>
+          </div>
+          <div class="budget-meter" aria-label="Budget spent">
+            <div class="budget-meter-fill fill-${team}" style="width:${stats.spentPct.toFixed(1)}%"></div>
+          </div>
+          <div class="auction-roster">${rosterHtml}</div>
+        </div>
+      `;
+    };
+
+    // Center Auction Block
+    let centerHtml = '';
+    if (activeHero) {
+      const attrKey = normalizeHeroAttr(activeHero.attr);
+      const initials = getInitials(activeHero.name);
+      const leaderHtml = auc.leadingTeam
+        ? `<span class="leader-pill leader-${auc.leadingTeam}">${escapeHtml(teamLabel(series, auc.leadingTeam))} leading</span>`
+        : `<span class="leader-pill leader-none">No bids yet</span>`;
+
+      const timerWarn = timer.remaining > 0 && timer.remaining <= 5 ? ' is-warning' : '';
+      const timerZero = timer.remaining <= 0 ? ' is-expired' : '';
+      const timerStateCls = timer.running ? ' is-running' : ' is-paused';
+
+      const buildBidControls = (team, stats) => {
+        const name = teamLabel(series, team);
+        const quickBtns = increments
+          .map((inc) => {
+            const nextBid = auc.currentBid + inc;
+            const exceeds = nextBid > stats.remaining;
+            return `<button type="button" class="btn btn-sm bid-btn bid-${team}${exceeds ? ' is-over-budget' : ''}" data-action="auction-bid-inc" data-team="${team}" data-inc="${inc}" ${stats.isFull ? 'disabled' : ''} title="${exceeds ? 'Exceeds remaining budget!' : `Bid ${formatGold(nextBid)}`}">+${inc}</button>`;
+          })
+          .join('');
+
+        const typedVal = timer.customBids[team] ?? '';
+        const typedNum = Number(typedVal);
+        const customOver = typedVal !== '' && Number.isFinite(typedNum) && typedNum > stats.remaining;
+
+        return `
+          <div class="auction-bid-col bid-col-${team}">
+            <div class="auction-bid-col-head">
+              <span>${escapeHtml(name)}</span>
+              <span class="auction-bid-rem">${escapeHtml(formatGold(stats.remaining))}</span>
+            </div>
+            <div class="auction-quick-bids">${quickBtns}</div>
+            <div class="auction-custom-bid-row">
+              <input type="number" class="auction-config-input auction-custom-input" data-role="auction-custom-bid" data-team="${team}" min="0" step="${auc.minIncrement}" placeholder="${auc.currentBid + auc.minIncrement}" value="${escapeHtml(typedVal)}" />
+              <button type="button" class="btn btn-sm bid-btn bid-${team}" data-action="auction-bid-custom" data-team="${team}" ${stats.isFull ? 'disabled' : ''}>Bid</button>
+            </div>
+            ${customOver ? `<div class="auction-warn-badge">Bid exceeds ${escapeHtml(formatGold(stats.remaining))}!</div>` : ''}
+          </div>
+        `;
+      };
+
+      const leaderOver =
+        auc.leadingTeam &&
+        auc.currentBid > getTeamAuctionStats(series, auc.leadingTeam).remaining;
+
+      centerHtml = `
+        <div class="auction-block is-live">
+          <div class="auction-spotlight">
+            <div class="auction-hero-frame attr-${attrKey}">
+              <img class="auction-hero-img" src="${escapeHtml(activeHero.img)}" alt="${escapeHtml(activeHero.name)}" />
+              <div class="hero-monogram monogram-${attrKey}" hidden>${escapeHtml(initials)}</div>
+            </div>
+            <div class="auction-spotlight-info">
+              <div class="auction-hero-name">${escapeHtml(activeHero.name)}</div>
+              <div class="auction-hero-attr">${escapeHtml(getAttrShort(activeHero.attr))}</div>
+              <div class="auction-bid-readout">
+                <span class="bid-amount">${escapeHtml(formatGold(auc.currentBid))}</span>
+                ${leaderHtml}
+              </div>
+              ${leaderOver ? `<div class="auction-warn-badge">⚠ Leading bid exceeds remaining budget!</div>` : ''}
+            </div>
+            <div class="draft-timer${timerWarn}${timerZero}${timerStateCls}">
+              <span class="draft-timer-value">${escapeHtml(formatTimer(timer.remaining))}</span>
+              <button type="button" class="timer-btn" data-action="timer-toggle">${timer.running ? 'Pause' : 'Start'}</button>
+              <button type="button" class="timer-btn" data-action="timer-reset" title="Reset bid timer">↺</button>
+            </div>
+          </div>
+
+          <div class="auction-bid-grid">
+            ${buildBidControls('radiant', radStats)}
+            ${buildBidControls('dire', direStats)}
+          </div>
+
+          <div class="auction-resolve-row">
+            <button type="button" class="btn btn-primary btn-sm" data-action="auction-sold" ${auc.leadingTeam ? '' : 'disabled'}>Sold!</button>
+            <button type="button" class="btn btn-banned btn-sm" data-action="auction-ban-skip">Ban / Skip</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="auction-return">Return to Pool</button>
+          </div>
+        </div>
+      `;
+    } else {
+      centerHtml = `
+        <div class="auction-block is-idle">
+          <div class="auction-idle-inner">
+            <div class="auction-idle-title">${auc.preBanMode ? 'Pre-Ban Mode Active' : 'Auction Block Idle'}</div>
+            <p class="auction-idle-desc">
+              ${
+                auc.preBanMode
+                  ? 'Click any remaining hero to ban it before bidding, or toggle Pre-Ban Mode OFF to nominate heroes.'
+                  : 'Click any remaining hero in the pool below or press <b>Random Hero</b> to open bidding.'
+              }
+            </p>
+            <button type="button" class="btn btn-primary btn-sm" data-action="auction-random" ${computed.available.length === 0 ? 'disabled' : ''}>🎲 Random Hero</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="draft-stage-card auction-stage">
+        <div class="auction-header">
+          <div class="auction-header-left">
+            <span class="phase-pill">Auction Mode</span>
+            <label class="auction-cfg-field" title="Starting budget per team">
+              <span>Budget</span>
+              <input type="number" class="auction-config-input" data-cfg="budget" min="50" max="100000" step="50" value="${auc.budget}" />
+            </label>
+            <label class="auction-cfg-field" title="Minimum bid increment">
+              <span>Min +</span>
+              <input type="number" class="auction-config-input" data-cfg="minIncrement" min="1" max="10000" step="5" value="${auc.minIncrement}" />
+            </label>
+            <label class="auction-cfg-field" title="Bid countdown timer in seconds">
+              <span>Timer</span>
+              <input type="number" class="auction-config-input" data-cfg="timerSec" min="3" max="180" step="1" value="${auc.timerSec}" />
+            </label>
+          </div>
+
+          <div class="auction-header-right">
+            <label class="toggle-chip" title="When ON, clicking a hero bans it immediately instead of nominating it for auction.">
+              <input type="checkbox" data-action="auction-preban-toggle" ${auc.preBanMode ? 'checked' : ''} />
+              <span class="toggle-track"></span>
+              <span class="toggle-text">Pre-Ban Mode</span>
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="auction-random" ${computed.available.length === 0 ? 'disabled' : ''}>🎲 Random Hero</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" data-action="auction-reset" ${auc.sold.length === 0 && auc.activeHeroId === null ? 'disabled' : ''}>Reset Auction</button>
+          </div>
+        </div>
+
+        <div class="auction-layout">
+          ${buildTeamCard('radiant', radStats)}
+          ${centerHtml}
+          ${buildTeamCard('dire', direStats)}
+        </div>
+      </div>
+    `;
+  }
+
+  // -------------------------------------------------------------------------
+  // Delegated Stage Event Handlers
+  // -------------------------------------------------------------------------
+
+  function placeBid(series, team, bidAmount, ctx) {
+    const auc = ensureAuction(series);
+    if (auc.activeHeroId === null) return;
+    const stats = getTeamAuctionStats(series, team);
+    const amount = Math.max(0, Math.floor(Number(bidAmount) || 0));
+
+    if (stats.isFull) {
+      ctx.showToast(`${teamLabel(series, team)} roster is full (${stats.maxPerTeam}/${stats.maxPerTeam}).`, 'error');
+      return;
+    }
+
+    auc.currentBid = amount;
+    auc.leadingTeam = team;
+    timer.customBids[team] = '';
+
+    // Reset countdown timer on each new bid
+    if (auc.timerEnabled) {
+      timer.remaining = clampInt(auc.timerSec, 3, 180, 12);
+      startTimerInterval();
+    }
+
+    ctx.saveState();
+    ctx.renderAll();
+
+    if (amount > stats.remaining) {
+      ctx.showToast(
+        `Warning: ${teamLabel(series, team)} bid ${formatGold(amount)} exceeds remaining ${formatGold(stats.remaining)}!`,
+        'error'
+      );
+    } else if (amount > stats.maxSafeBid) {
+      ctx.showToast(
+        `${teamLabel(series, team)} leads at ${formatGold(amount)} (tight budget for remaining slots!)`
+      );
+    } else {
+      ctx.showToast(`${teamLabel(series, team)} bids ${formatGold(amount)}`);
+    }
+  }
+
+  function handleStageClick(e, series, computed, ctx) {
+    const actionEl = e.target.closest('[data-action]');
+    if (actionEl) {
+      const action = actionEl.dataset.action;
+
+      if (action === 'timer-toggle') {
+        toggleTimer(series);
+        ctx.saveState();
+        return true;
+      }
+      if (action === 'timer-reset') {
+        resetTimer(series);
+        return true;
+      }
+
+      // Captain's Mode / Reverse CM actions
+      if (action === 'cm-undo-step') {
+        const cm = ensureCM(series);
+        if (cm.steps.length === 0) return true;
+        ctx.pushUndo(series);
+        const popped = cm.steps.pop();
+        if (popped && series.currentMarks[popped.heroId]) {
+          delete series.currentMarks[popped.heroId];
+        }
+        clearTimerInterval();
+        timer.contextKey = '';
+        ctx.saveState();
+        ctx.renderAll();
+        const hero = ctx.heroMap.get(Number(popped?.heroId));
+        ctx.showToast(hero ? `Undid step: ${hero.name}` : 'Undid last draft step');
+        return true;
+      }
+
+      if (action === 'cm-swap-fp') {
+        const cm = ensureCM(series);
+        if (cm.steps.length > 0) return true;
+        ctx.pushUndo(series);
+        cm.firstPick = otherTeam(cm.firstPick);
+        clearTimerInterval();
+        timer.contextKey = '';
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast(`First pick swapped to ${teamLabel(series, cm.firstPick)}`);
+        return true;
+      }
+
+      if (action === 'cm-reset-steps') {
+        const cm = ensureCM(series);
+        if (cm.steps.length === 0) return true;
+        const ok = window.confirm('Reset all current draft steps (keeps prior match history intact)?');
+        if (!ok) return true;
+        ctx.pushUndo(series);
+        for (const step of cm.steps) {
+          delete series.currentMarks[step.heroId];
+        }
+        cm.steps = [];
+        clearTimerInterval();
+        timer.contextKey = '';
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast('Reset draft steps for this game');
+        return true;
+      }
+
+      // Auction actions
+      if (action === 'auction-random') {
+        const avail = computed.available;
+        if (!avail || avail.length === 0) {
+          ctx.showToast('No remaining heroes left to nominate.', 'error');
+          return true;
+        }
+        const pick = avail[Math.floor(Math.random() * avail.length)].hero;
+        ctx.pushUndo(series);
+        const auc = ensureAuction(series);
+        auc.activeHeroId = pick.id;
+        auc.currentBid = 0;
+        auc.leadingTeam = null;
+        timer.customBids = { radiant: '', dire: '' };
+        clearTimerInterval();
+        timer.contextKey = '';
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast(`Nominated ${pick.name} onto the block!`);
+        return true;
+      }
+
+      if (action === 'auction-bid-inc') {
+        const team = actionEl.dataset.team === 'dire' ? 'dire' : 'radiant';
+        const inc = Math.max(1, Number(actionEl.dataset.inc) || 25);
+        const auc = ensureAuction(series);
+        placeBid(series, team, auc.currentBid + inc, ctx);
+        return true;
+      }
+
+      if (action === 'auction-bid-custom') {
+        const team = actionEl.dataset.team === 'dire' ? 'dire' : 'radiant';
+        const input = e.currentTarget.querySelector(
+          `[data-role="auction-custom-bid"][data-team="${team}"]`
+        );
+        const auc = ensureAuction(series);
+        const raw = input ? input.value.trim() : '';
+        const val = raw === '' ? auc.currentBid + auc.minIncrement : Number(raw);
+        if (!Number.isFinite(val) || val < 0) {
+          ctx.showToast('Enter a valid bid amount.', 'error');
+          return true;
+        }
+        placeBid(series, team, val, ctx);
+        return true;
+      }
+
+      if (action === 'auction-sold') {
+        const auc = ensureAuction(series);
+        if (auc.activeHeroId === null || !auc.leadingTeam) {
+          ctx.showToast('Place at least one bid before marking Sold!', 'error');
+          return true;
+        }
+        const hero = ctx.heroMap.get(Number(auc.activeHeroId));
+        const team = auc.leadingTeam;
+        const price = Math.max(0, Math.floor(Number(auc.currentBid) || 0));
+
+        ctx.pushUndo(series);
+        auc.sold = auc.sold.filter((s) => Number(s.heroId) !== Number(auc.activeHeroId));
+        auc.sold.push({ heroId: auc.activeHeroId, team, price });
+        series.currentMarks[auc.activeHeroId] = {
+          status: team,
+          note: `Auction: ${formatGold(price)}`,
+          ts: Date.now(),
+          gameNumber: series.currentGame,
+        };
+        if (series.manualUnlocks && series.manualUnlocks[auc.activeHeroId]) {
+          delete series.manualUnlocks[auc.activeHeroId];
+        }
+
+        auc.activeHeroId = null;
+        auc.currentBid = 0;
+        auc.leadingTeam = null;
+        timer.customBids = { radiant: '', dire: '' };
+        clearTimerInterval();
+        timer.contextKey = '';
+
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast(
+          `SOLD! ${hero ? hero.name : 'Hero'} → ${teamLabel(series, team)} for ${formatGold(price)}`,
+          'success'
+        );
+        return true;
+      }
+
+      if (action === 'auction-ban-skip') {
+        const auc = ensureAuction(series);
+        if (auc.activeHeroId === null) return true;
+        const hero = ctx.heroMap.get(Number(auc.activeHeroId));
+        ctx.pushUndo(series);
+        series.currentMarks[auc.activeHeroId] = {
+          status: 'ban',
+          note: 'Auction skipped/banned',
+          ts: Date.now(),
+          gameNumber: series.currentGame,
+        };
+        auc.activeHeroId = null;
+        auc.currentBid = 0;
+        auc.leadingTeam = null;
+        timer.customBids = { radiant: '', dire: '' };
+        clearTimerInterval();
+        timer.contextKey = '';
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast(`Skipped & banned ${hero ? hero.name : 'hero'}`);
+        return true;
+      }
+
+      if (action === 'auction-return') {
+        const auc = ensureAuction(series);
+        if (auc.activeHeroId === null) return true;
+        const hero = ctx.heroMap.get(Number(auc.activeHeroId));
+        ctx.pushUndo(series);
+        auc.activeHeroId = null;
+        auc.currentBid = 0;
+        auc.leadingTeam = null;
+        timer.customBids = { radiant: '', dire: '' };
+        clearTimerInterval();
+        timer.contextKey = '';
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast(`Returned ${hero ? hero.name : 'hero'} to pool`);
+        return true;
+      }
+
+      if (action === 'auction-refund') {
+        const heroId = Number(actionEl.dataset.heroId);
+        const auc = ensureAuction(series);
+        const soldEntry = auc.sold.find((s) => Number(s.heroId) === heroId);
+        if (!soldEntry) return true;
+        const hero = ctx.heroMap.get(heroId);
+        ctx.pushUndo(series);
+        auc.sold = auc.sold.filter((s) => Number(s.heroId) !== heroId);
+        delete series.currentMarks[heroId];
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast(
+          `Refunded ${hero ? hero.name : 'hero'} (${formatGold(soldEntry.price)}) to ${teamLabel(series, soldEntry.team)}`,
+          'success'
+        );
+        return true;
+      }
+
+      if (action === 'auction-reset') {
+        const auc = ensureAuction(series);
+        if (auc.sold.length === 0 && auc.activeHeroId === null) return true;
+        const ok = window.confirm('Reset current auction bids and sold heroes (keeps prior match history intact)?');
+        if (!ok) return true;
+        ctx.pushUndo(series);
+        for (const s of auc.sold) {
+          delete series.currentMarks[s.heroId];
+        }
+        auc.sold = [];
+        auc.activeHeroId = null;
+        auc.currentBid = 0;
+        auc.leadingTeam = null;
+        timer.customBids = { radiant: '', dire: '' };
+        clearTimerInterval();
+        timer.contextKey = '';
+        ctx.saveState();
+        ctx.renderAll();
+        ctx.showToast('Reset auction for this game');
+        return true;
+      }
+    }
+
+    // Clicking a filled CM slot or auction roster chip opens the inspect modal
+    const heroEl = e.target.closest('[data-hero-id]');
+    if (heroEl && !e.target.closest('button[data-action]')) {
+      ctx.openHeroModal(Number(heroEl.dataset.heroId));
+      return true;
+    }
+
+    return false;
+  }
+
+  function handleStageInput(e) {
+    const input = e.target.closest('[data-role="auction-custom-bid"]');
+    if (!input) return;
+    const team = input.dataset.team === 'dire' ? 'dire' : 'radiant';
+    timer.customBids[team] = input.value;
+  }
+
+  function handleStageChange(e, series, ctx) {
+    const prebanToggle = e.target.closest('[data-action="auction-preban-toggle"]');
+    if (prebanToggle) {
+      ensureAuction(series).preBanMode = prebanToggle.checked;
+      ctx.saveState();
+      ctx.renderAll();
+      ctx.showToast(
+        prebanToggle.checked
+          ? 'Auction Pre-Ban Mode ON — clicks ban heroes instantly'
+          : 'Auction Pre-Ban Mode OFF — clicks nominate heroes'
+      );
+      return true;
+    }
+
+    const cfgInput = e.target.closest('[data-cfg]');
+    if (cfgInput) {
+      const cfg = cfgInput.dataset.cfg;
+      const auc = ensureAuction(series);
+      ctx.pushUndo(series);
+      if (cfg === 'budget') {
+        auc.budget = clampInt(cfgInput.value, 50, 100000, 1000);
+      } else if (cfg === 'minIncrement') {
+        auc.minIncrement = clampInt(cfgInput.value, 1, 10000, 25);
+      } else if (cfg === 'timerSec') {
+        auc.timerSec = clampInt(cfgInput.value, 3, 180, 12);
+        if (auc.activeHeroId !== null) {
+          timer.remaining = auc.timerSec;
+        }
+      }
+      ctx.saveState();
+      ctx.renderAll();
+      return true;
+    }
+
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Public API
+  // -------------------------------------------------------------------------
+
+  window.DRAFT_MODES = {
+    MODES,
+    MODE_META,
+    CM_TEMPLATE,
+    createDefaultCM,
+    createDefaultAuction,
+    normalizeDraftMode,
+    normalizeCM,
+    normalizeAuction,
+    getCMSequence,
+    getActiveCMStep,
+    getCMDefaultTimer,
+    getTeamAuctionStats,
+    getAuctionBidIncrements,
+    resetForNextGame,
+    resetForSeriesReset,
+    onHeroUnlocked,
+    stopTimer,
+    syncTimerContext,
+    toggleTimer,
+    resetTimer,
+    handlePoolHeroClick,
+    renderDockHint,
+    renderStage,
+    handleStageClick,
+    handleStageInput,
+    handleStageChange,
+  };
+})();
