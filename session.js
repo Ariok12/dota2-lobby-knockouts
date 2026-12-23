@@ -1156,13 +1156,9 @@
     if (el.sessionLeaveBtn) {
       el.sessionLeaveBtn.addEventListener('click', () => leaveSession());
     }
+    // Session modal closes only via ×, Cancel/Done, or Escape — never backdrop click
     if (el.sessionModalClose) {
       el.sessionModalClose.addEventListener('click', closeModal);
-    }
-    if (el.sessionModal) {
-      el.sessionModal.addEventListener('click', (e) => {
-        if (e.target === el.sessionModal) closeModal();
-      });
     }
     if (el.sessionModeTabs) {
       el.sessionModeTabs.addEventListener('click', (e) => {
